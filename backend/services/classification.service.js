@@ -31,4 +31,10 @@ function maxUrgency(current, incoming) {
   return URGENCY_RANK[incoming] > URGENCY_RANK[current] ? incoming : current;
 }
 
-module.exports = { classifyEmail, summarizeIssue, maxUrgency, URGENCY_RANK };
+module.exports = {
+  classifyEmail,
+  summarizeIssue,
+  maxUrgency,
+  supportTypeFor: classifier.supportTypeFor,
+  URGENCY_RANK
+};

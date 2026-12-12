@@ -27,6 +27,13 @@
     FRUSTRATED: "Frustrated"
   };
 
+  function supportTypeFor(category) {
+    if (category === CATEGORIES.TECHNICAL_SUPPORT) return "Bug Reports";
+    if (category === CATEGORIES.REFUNDS) return "Refund Requests";
+    if (category === CATEGORIES.SPAM) return "Spam";
+    return "General Inquiries";
+  }
+
   const SAMPLE_EMAILS = [
     {
       sender: "maya.patel@example.com",
@@ -222,6 +229,7 @@
 
     return {
       category: categoryResult.category,
+      supportType: supportTypeFor(categoryResult.category),
       urgency: urgencyResult.urgency,
       sentiment: sentimentResult.sentiment,
       suggestedAction: suggestedAction(categoryResult.category, urgencyResult.urgency),
@@ -229,7 +237,7 @@
     };
   }
 
-  const api = { CATEGORIES, URGENCIES, SENTIMENTS, SAMPLE_EMAILS, classifyEmail };
+  const api = { CATEGORIES, URGENCIES, SENTIMENTS, SAMPLE_EMAILS, classifyEmail, supportTypeFor };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   globalScope.EmailClassifier = api;
 })(typeof window !== "undefined" ? window : globalThis);

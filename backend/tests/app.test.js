@@ -31,14 +31,15 @@ after(async () => {
   );
 });
 
-async function startTestApp() {
-  const db = createDatabase(":memory:");
+async function startTestApp(databasePath = ":memory:") {
+  const db = createDatabase(databasePath);
   const server = createApp(db).listen(0, "127.0.0.1");
   databases.push(db);
   servers.push(server);
   await once(server, "listening");
   return {
     db,
+    server,
     baseUrl: `http://127.0.0.1:${server.address().port}`
   };
 }
@@ -75,6 +76,10 @@ test("classification distinguishes the eight support categories and assigns real
     "Spam",
     "General Enquiries"
   ]);
+  assert.equal(classifier.classifyEmail({ subject: "App crashes", body: "It crashes every time." }).supportType, "Bug Reports");
+  assert.equal(classifier.classifyEmail({ subject: "Refund request", body: "Please refund my order." }).supportType, "Refund Requests");
+  assert.equal(classifier.classifyEmail({ subject: "Where is my receipt?", body: "Could you help me find it?" }).supportType, "General Inquiries");
+  assert.equal(classifier.classifyEmail(classifier.SAMPLE_EMAILS[3]).supportType, "Spam");
 
   const categoryCounts = {};
   const names = new Set();
@@ -286,6 +291,98 @@ test("email submission classifies, persists, creates a ticket and updates dashbo
 
   const { payload: list } = await jsonRequest(baseUrl, "/api/emails");
   assert.equal(list.emails[0].orderId, "ORD-1001");
+});
+
+test("manual email intake validates fields, saves duplicates, and attaches follow-ups", async () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "triage-manual-email-"));
+  temporaryDirectories.push(directory);
+  const databasePath = path.join(directory, "manual.sqlite");
+  const { db, server, baseUrl } = await startTestApp(databasePath);
+  const invalid = await jsonRequest(baseUrl, "/api/emails", "POST", {
+    customerName: "Dana Brooks",
+    sender: "Dana Brooks",
+    senderEmail: "not-an-address",
+    subject: "Refund status",
+    body: "Please check the refund for order ORD-77182."
+  });
+  assert.equal(invalid.response.status, 400);
+
+  const missingMessage = await jsonRequest(baseUrl, "/api/emails", "POST", {
+    customerName: "Dana Brooks",
+    sender: "Dana Brooks",
+    senderEmail: "dana.brooks@example.test",
+    subject: "Refund status",
+    body: " "
+  });
+  assert.equal(missingMessage.response.status, 400);
+
+  const first = await jsonRequest(baseUrl, "/api/emails", "POST", {
+    customerName: "Dana Brooks",
+    sender: "Dana Brooks",
+    senderEmail: "dana.brooks@example.test",
+    subject: "Refund status for order ORD-77182",
+    body: "Hello, I returned my order ORD-77182 last week and the refund has not appeared. Please check the refund status and let me know when it will arrive."
+  });
+  assert.equal(first.response.status, 201);
+  assert.equal(first.payload.classification.category, "Refunds");
+  assert.equal(first.payload.classification.supportType, "Refund Requests");
+  assert.equal(first.payload.email.supportType, "Refund Requests");
+  assert.equal(first.payload.email.customerName, "Dana Brooks");
+  assert.equal(first.payload.email.orderId, "ORD-77182");
+  assert.equal(first.payload.email.processingStatus, "processed");
+  assert.ok(first.payload.email.issueSummary);
+  assert.ok(first.payload.classification.suggestedAction);
+  const ticketId = first.payload.ticket.publicId;
+
+  const duplicate = await jsonRequest(baseUrl, "/api/emails", "POST", {
+    customerName: "Dana Brooks",
+    sender: "Dana Brooks",
+    senderEmail: "dana.brooks@example.test",
+    subject: "Refund status for order ORD-77182",
+    body: "Hello, I returned my order ORD-77182 last week and the refund has not appeared. Please check the refund status and let me know when it will arrive."
+  });
+  assert.equal(duplicate.response.status, 200);
+  assert.equal(duplicate.payload.duplicate, true);
+  assert.equal(duplicate.payload.ticket.publicId, ticketId);
+
+  const followup = await jsonRequest(baseUrl, "/api/emails", "POST", {
+    customerName: "Dana Brooks",
+    sender: "Dana Brooks",
+    senderEmail: "dana.brooks@example.test",
+    subject: "Re: Refund status for order ORD-77182",
+    body: "I am following up about my refund for order ORD-77182. It still has not arrived; could you share an update?"
+  });
+  assert.equal(followup.response.status, 200);
+  assert.equal(followup.payload.duplicate, false);
+  assert.equal(followup.payload.ticket.publicId, ticketId);
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM emails").get().count, 3);
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM tickets").get().count, 1);
+
+  const storedEmails = (await jsonRequest(baseUrl, "/api/emails")).payload.emails;
+  assert.equal(storedEmails.filter((item) => item.senderEmail === "dana.brooks@example.test").length, 3);
+  const ticket = (await jsonRequest(baseUrl, `/api/tickets/${ticketId}`)).payload.ticket;
+  assert.equal(ticket.emails.length, 3);
+  assert.ok(ticket.history.some((entry) => entry.eventType === "email_merged"));
+  const stats = (await jsonRequest(baseUrl, "/api/dashboard/stats")).payload.stats;
+  assert.equal(stats.totalEmails, 3);
+  assert.equal(stats.totalTickets, 1);
+  assert.equal(stats.categoryCounts.Refunds, 3);
+
+  await new Promise((resolve) => server.close(resolve));
+  servers.splice(servers.indexOf(server), 1);
+  db.close();
+  databases.splice(databases.indexOf(db), 1);
+  const reopened = createDatabase(databasePath);
+  databases.push(reopened);
+  assert.equal(reopened.prepare("SELECT COUNT(*) AS count FROM emails").get().count, 3);
+  assert.equal(reopened.prepare("SELECT COUNT(*) AS count FROM tickets").get().count, 1);
+  const persistedEmail = reopened.prepare(`
+    SELECT customer_name, order_id FROM emails
+    WHERE sender_email = 'dana.brooks@example.test'
+    ORDER BY id DESC LIMIT 1
+  `).get();
+  assert.equal(persistedEmail.customer_name, "Dana Brooks");
+  assert.equal(persistedEmail.order_id, "ORD-77182");
 });
 
 test("exact duplicates and follow-ups merge into the original ticket", async () => {

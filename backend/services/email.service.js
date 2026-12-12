@@ -3,7 +3,7 @@
 const { normalizeEmailInput, parsePastedEmail, getBodyHash } = require("../utils/email");
 const { findComplaintMatch, normalizeSubject } = require("../utils/similarity");
 const { HttpError } = require("../utils/errors");
-const { classifyEmail, maxUrgency } = require("./classification.service");
+const { classifyEmail, maxUrgency, supportTypeFor } = require("./classification.service");
 const { refreshSlaStatuses, serializeSla } = require("./sla.service");
 
 const THREAD_LOOKBACK_DAYS = 30;
@@ -254,6 +254,7 @@ function serializeEmail(row) {
     body: row.body,
     receivedAt: row.received_at,
     category: row.category,
+    supportType: supportTypeFor(row.category),
     urgency: row.urgency,
     priority: row.ticket_priority || row.urgency,
     sentiment: row.sentiment,
@@ -291,6 +292,7 @@ function serializeTicket(row) {
     threadId: row.thread_id,
     subject: row.subject,
     category: row.category,
+    supportType: supportTypeFor(row.category),
     urgency: row.urgency,
     priority: row.priority,
     sentiment: row.sentiment,
