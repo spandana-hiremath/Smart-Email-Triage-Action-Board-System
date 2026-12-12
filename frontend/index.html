@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10172e">
+  <meta name="description" content="Smart Email Triage helps support teams classify incoming email, spot urgent issues, find duplicates, and stay ahead of SLA deadlines.">
+  <title>Smart Email Triage | Support, in better order</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+</head>
+<body>
+  <header class="site-header">
+    <nav class="navbar container" aria-label="Main navigation">
+      <a class="brand" href="#home" aria-label="Smart Email Triage home">
+        <span class="brand-mark"><i class="fa-solid fa-inbox" aria-hidden="true"></i></span>
+        <span>Smart Email <strong>Triage</strong></span>
+      </a>
+      <button class="menu-toggle" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="primary-nav">
+        <i class="fa-solid fa-bars" aria-hidden="true"></i>
+      </button>
+      <div class="nav-links" id="primary-nav">
+        <a class="nav-link" href="#home">Home</a>
+        <a class="nav-link" href="#features">Features</a>
+        <a class="nav-link" href="#how-it-works">How It Works</a>
+        <div class="nav-actions">
+          <a class="button button-quiet" href="#login">Login</a>
+          <a class="button button-primary button-small" href="dashboard.html">Get Started <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+        </div>
+      </div>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero section-pad" id="home">
+      <div class="hero-glow hero-glow-one" aria-hidden="true"></div>
+      <div class="hero-glow hero-glow-two" aria-hidden="true"></div>
+      <div class="container hero-layout">
+        <div class="hero-copy">
+          <div class="eyebrow"><span class="eyebrow-dot"></span> A clearer inbox starts here</div>
+          <h1>Manage Emails Smarter.<br><span>Respond Faster.</span></h1>
+          <p class="hero-description">Turn a crowded support inbox into a clear plan. Classify every message, surface what needs attention, and keep your team confidently on top of every deadline.</p>
+          <div class="hero-actions">
+            <a class="button button-primary button-large" href="dashboard.html">Get Started <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+            <a class="button button-outline button-large" href="#features"><i class="fa-solid fa-play" aria-hidden="true"></i> Explore Features</a>
+          </div>
+          <div class="hero-proof">
+            <div class="proof-avatars" aria-hidden="true"><span>J</span><span>M</span><span>A</span><span><i class="fa-solid fa-plus"></i></span></div>
+            <p>Made for teams that care<br><strong>about every reply.</strong></p>
+          </div>
+        </div>
+
+        <div class="hero-visual" aria-label="Preview of the Smart Email Triage dashboard">
+          <div class="visual-orbit orbit-one" aria-hidden="true"></div>
+          <div class="visual-orbit orbit-two" aria-hidden="true"></div>
+          <div class="floating-tag tag-ai"><span class="tag-icon"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i></span><span><strong>AI sorted</strong><small>Just now</small></span></div>
+          <div class="floating-tag tag-sla"><span class="sla-pulse"></span><span><strong>SLA on track</strong><small>All caught up</small></span></div>
+          <div class="dashboard-preview">
+            <div class="preview-sidebar">
+              <div class="preview-brand"><span class="preview-logo"><i class="fa-solid fa-inbox" aria-hidden="true"></i></span><span>triage<span class="brand-period">.</span></span></div>
+              <div class="preview-menu-label">WORKSPACE</div>
+              <div class="preview-nav-item active"><i class="fa-solid fa-table-columns" aria-hidden="true"></i> Overview</div>
+              <div class="preview-nav-item"><i class="fa-regular fa-envelope" aria-hidden="true"></i> Inbox <b>12</b></div>
+              <div class="preview-nav-item"><i class="fa-solid fa-list-check" aria-hidden="true"></i> Action board</div>
+              <div class="preview-nav-item"><i class="fa-solid fa-ticket" aria-hidden="true"></i> Tickets</div>
+              <div class="preview-menu-label preview-menu-lower">PREFERENCES</div>
+              <div class="preview-nav-item"><i class="fa-solid fa-gear" aria-hidden="true"></i> Settings</div>
+              <div class="preview-profile"><span class="profile-avatar">SC</span><span><strong>Sam Carter</strong><small>Support lead</small></span><i class="fa-solid fa-ellipsis" aria-hidden="true"></i></div>
+            </div>
+            <div class="preview-main">
+              <div class="preview-topbar"><span>Monday, October 21, 2024</span><div class="preview-top-icons"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><span class="notification-icon"><i class="fa-regular fa-bell" aria-hidden="true"></i><b></b></span><span class="top-avatar">SC</span></div></div>
+              <div class="preview-heading"><div><h2>Good morning, Sam <span>✦</span></h2><p>Here’s what’s happening with your inbox today.</p></div><span class="preview-date"><i class="fa-regular fa-calendar" aria-hidden="true"></i> This week <i class="fa-solid fa-chevron-down" aria-hidden="true"></i></span></div>
+              <div class="metric-grid">
+                <div class="metric-card"><span class="metric-label">Total emails</span><span class="metric-icon purple"><i class="fa-regular fa-envelope" aria-hidden="true"></i></span><strong>1,284</strong><small class="metric-up"><i class="fa-solid fa-arrow-trend-up" aria-hidden="true"></i> 12.8% <span>vs last week</span></small></div>
+                <div class="metric-card"><span class="metric-label">Needs attention</span><span class="metric-icon orange"><i class="fa-solid fa-bolt" aria-hidden="true"></i></span><strong>24</strong><small class="metric-neutral">Across 3 categories</small></div>
+                <div class="metric-card"><span class="metric-label">SLA compliance</span><span class="metric-icon green"><i class="fa-regular fa-clock" aria-hidden="true"></i></span><strong>98.6%</strong><small class="metric-up"><i class="fa-solid fa-arrow-trend-up" aria-hidden="true"></i> 2.4% <span>this month</span></small></div>
+              </div>
+              <div class="preview-content-grid">
+                <div class="inbox-card">
+                  <div class="card-title-row"><div><h3>Priority inbox</h3><p>Your latest emails that need a look</p></div><span class="view-all">View all <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span></div>
+                  <div class="email-row"><span class="email-avatar email-blue">JD</span><div class="email-info"><strong>Order hasn’t arrived yet</strong><span>Jordan Davis · Order #48291</span></div><span class="email-category category-orange">Urgent</span><span class="email-time">9:42 am</span></div>
+                  <div class="email-row"><span class="email-avatar email-purple">ML</span><div class="email-info"><strong>Can’t access my account</strong><span>Morgan Lee · Account access</span></div><span class="email-category category-blue">Support</span><span class="email-time">9:18 am</span></div>
+                  <div class="email-row"><span class="email-avatar email-green">AR</span><div class="email-info"><strong>Question about my invoice</strong><span>Alex Rivera · Billing</span></div><span class="email-category category-green">Billing</span><span class="email-time">8:56 am</span></div>
+                </div>
+                <div class="activity-card">
+                  <div class="card-title-row"><div><h3>Inbox activity</h3><p>This week</p></div><i class="fa-solid fa-ellipsis activity-more" aria-hidden="true"></i></div>
+                  <div class="chart-summary"><strong>248</strong><span class="metric-up">+8.2%</span></div>
+                  <div class="chart" aria-label="Illustrative weekly inbox activity chart">
+                    <div class="chart-y-labels"><span>300</span><span>200</span><span>100</span><span>0</span></div>
+                    <div class="chart-plot"><div class="chart-gridlines"><i></i><i></i><i></i><i></i></div><svg viewBox="0 0 240 90" preserveAspectRatio="none" role="img" aria-label="Email activity rising through the week"><defs><linearGradient id="chartFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#8170f8" stop-opacity=".24"/><stop offset="100%" stop-color="#8170f8" stop-opacity="0"/></linearGradient></defs><path class="chart-area" d="M0 68 C18 60 22 67 39 51 S63 52 79 42 S102 56 119 43 S144 45 159 30 S182 40 198 25 S223 22 240 8 V90 H0 Z"/><path class="chart-line" d="M0 68 C18 60 22 67 39 51 S63 52 79 42 S102 56 119 43 S144 45 159 30 S182 40 198 25 S223 22 240 8"/></svg><div class="chart-x-labels"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span></div></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="container hero-bottom"><span>ONE INBOX, A LOT LESS NOISE</span><div class="hero-bottom-line"></div><span>BUILT FOR BETTER SUPPORT</span></div>
+    </section>
+
+    <section class="features section-pad" id="features">
+      <div class="container">
+        <div class="section-heading centered">
+          <span class="section-kicker">LESS INBOX, MORE IMPACT</span>
+          <h2>Everything your inbox<br>needs to work <span>smarter.</span></h2>
+          <p>Thoughtful tools that help your support team focus on the conversations that matter.</p>
+        </div>
+        <div class="feature-grid">
+          <article class="feature-card"><div class="feature-icon icon-purple"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i></div><h3>Smart Email Classification</h3><p>Automatically organize incoming emails into clear, useful categories so every message finds the right place.</p><a href="#how-it-works" class="feature-link">See how it works <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></article>
+          <article class="feature-card"><div class="feature-icon icon-orange"><i class="fa-solid fa-bolt" aria-hidden="true"></i></div><h3>Urgency &amp; Sentiment Detection</h3><p>Spot time-sensitive requests and frustrated customers early, before a small issue becomes a bigger one.</p><a href="#how-it-works" class="feature-link">See how it works <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></article>
+          <article class="feature-card"><div class="feature-icon icon-blue"><i class="fa-solid fa-copy" aria-hidden="true"></i></div><h3>Duplicate Email Detection</h3><p>Bring related and duplicate complaints together, giving your team a cleaner view of what customers are reporting.</p><a href="#how-it-works" class="feature-link">See how it works <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></article>
+          <article class="feature-card"><div class="feature-icon icon-green"><i class="fa-solid fa-wand-sparkles" aria-hidden="true"></i></div><h3>Automatic Information Extraction</h3><p>Surface helpful details like order numbers, customer names, and key topics without digging through every message.</p><a href="#how-it-works" class="feature-link">See how it works <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></article>
+          <article class="feature-card"><div class="feature-icon icon-pink"><i class="fa-regular fa-clock" aria-hidden="true"></i></div><h3>SLA Deadline Tracking</h3><p>Keep response deadlines in sight with clear timelines that help your team prioritize and stay accountable.</p><a href="#how-it-works" class="feature-link">See how it works <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></article>
+          <article class="feature-card"><div class="feature-icon icon-indigo"><i class="fa-solid fa-list-check" aria-hidden="true"></i></div><h3>Action Board Management</h3><p>Turn emails into organized, trackable work and give every ticket a clear owner and next step.</p><a href="#how-it-works" class="feature-link">See how it works <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="workflow section-pad" id="how-it-works">
+      <div class="container">
+        <div class="workflow-layout">
+          <div class="workflow-intro">
+            <span class="section-kicker">SIMPLE BY DESIGN</span>
+            <h2>From inbox chaos<br>to <span>clear next steps.</span></h2>
+            <p>One connected workflow gives your team the context to respond with confidence, from the first email to the final resolution.</p>
+            <a class="text-link" href="dashboard.html">Take a look inside <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+          </div>
+          <div class="steps-list">
+            <article class="step-item"><span class="step-number">01</span><span class="step-icon"><i class="fa-solid fa-cloud-arrow-up" aria-hidden="true"></i></span><div><h3>Import Emails</h3><p>Bring incoming customer messages into one organized workspace.</p></div></article>
+            <article class="step-item"><span class="step-number">02</span><span class="step-icon"><i class="fa-solid fa-brain" aria-hidden="true"></i></span><div><h3>AI Analyzes Emails</h3><p>Each email is categorized, checked for urgency, and enriched with key details.</p></div></article>
+            <article class="step-item"><span class="step-number">03</span><span class="step-icon"><i class="fa-solid fa-filter" aria-hidden="true"></i></span><div><h3>Prioritize Issues</h3><p>See urgent requests, repeated complaints, and upcoming SLA deadlines.</p></div></article>
+            <article class="step-item"><span class="step-number">04</span><span class="step-icon"><i class="fa-solid fa-list-check" aria-hidden="true"></i></span><div><h3>Manage &amp; Resolve Tickets</h3><p>Move work forward on a shared action board and close the loop with customers.</p></div></article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="stats section-pad" id="stats">
+      <div class="container stats-panel">
+        <div class="stats-heading"><span class="section-kicker">A CLEARER PICTURE</span><h2>Less guesswork.<br><span>More good work.</span></h2><p>Get a quick view of your team's support workload and progress.</p></div>
+        <div class="stats-grid">
+          <div class="stat-item"><span class="stat-icon"><i class="fa-regular fa-envelope" aria-hidden="true"></i></span><strong>1,284</strong><span class="stat-label">Emails Processed</span><small>Sample demonstration figure</small></div>
+          <div class="stat-item"><span class="stat-icon stat-icon-orange"><i class="fa-solid fa-bolt" aria-hidden="true"></i></span><strong>24</strong><span class="stat-label">Urgent Issues</span><small>Sample demonstration figure</small></div>
+          <div class="stat-item"><span class="stat-icon stat-icon-green"><i class="fa-solid fa-circle-check" aria-hidden="true"></i></span><strong>96<span class="stat-unit">%</span></strong><span class="stat-label">Tickets Resolved</span><small>Sample demonstration figure</small></div>
+          <div class="stat-item"><span class="stat-icon stat-icon-blue"><i class="fa-regular fa-clock" aria-hidden="true"></i></span><strong>98.6<span class="stat-unit">%</span></strong><span class="stat-label">SLA Compliance</span><small>Sample demonstration figure</small></div>
+        </div>
+        <p class="stats-disclaimer"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> All figures shown are illustrative demo data, not live system metrics.</p>
+      </div>
+    </section>
+
+    <section class="login-section" id="login">
+      <div class="container login-banner">
+        <div class="login-copy"><span class="section-kicker">YOUR TEAM'S NEXT STEP</span><h2>Ready to make room<br>for <span>better support?</span></h2><p>Open your workspace and see your support workflow in action.</p></div>
+        <a class="button button-white button-large" href="dashboard.html">Open your workspace <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+        <div class="login-decoration" aria-hidden="true"><i class="fa-regular fa-envelope"></i><i class="fa-solid fa-sparkles"></i><i class="fa-solid fa-inbox"></i></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-main">
+      <div class="footer-about"><a class="brand footer-brand" href="#home"><span class="brand-mark"><i class="fa-solid fa-inbox" aria-hidden="true"></i></span><span>Smart Email <strong>Triage</strong></span></a><p>A calmer inbox. A more focused team.<br>Better support, one message at a time.</p></div>
+      <div class="footer-links"><h3>Explore</h3><a href="#home">Home</a><a href="#features">Features</a><a href="#how-it-works">How It Works</a></div>
+      <div class="footer-links"><h3>Get started</h3><a href="#login">Login</a><a href="dashboard.html">Open dashboard</a><a href="mailto:hello@smartemailtriage.example">Contact</a></div>
+      <div class="footer-note"><span class="footer-note-icon"><i class="fa-solid fa-heart" aria-hidden="true"></i></span><p>Made to help support teams do their best work.</p></div>
+    </div>
+    <div class="container footer-bottom"><span>© <span id="current-year">2026</span> Smart Email Triage. Built for better support.</span><a href="#home">Back to top <i class="fa-solid fa-arrow-up" aria-hidden="true"></i></a></div>
+  </footer>
+  <script src="js/app.js"></script>
+</body>
+</html>

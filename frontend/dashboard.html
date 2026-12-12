@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>Smart Email Triage Dashboard</title>
+
+  <!-- Dashboard CSS -->
+  <link rel="stylesheet" href="css/dashboard.css">
+</head>
+
+<body>
+
+<div class="app">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+
+    <h2>✉ SmartTriage</h2>
+
+    <p class="muted">SUPPORT WORKSPACE</p>
+
+    <nav>
+      <a class="active" href="dashboard.html">
+        ▦ Dashboard
+      </a>
+
+      <a href="inbox.html">
+        ✉ Email Inbox
+      </a>
+
+      <a href="tickets.html">
+        ▤ Tickets
+      </a>
+
+      <a href="action-board.html">
+        ⚡ Action Board
+      </a>
+
+      <a href="index.html">
+        ← Back to Home
+      </a>
+    </nav>
+
+    <div class="side-bottom">
+      <p>Smart Email Triage</p>
+      <small>Hackathon Prototype</small>
+    </div>
+
+  </aside>
+
+
+  <!-- MAIN DASHBOARD -->
+  <main class="main">
+
+    <!-- HEADER -->
+    <header>
+
+      <div>
+        <h1>Support Dashboard</h1>
+        <p class="muted">
+          Manage customer emails intelligently.
+        </p>
+      </div>
+
+      <span class="online">
+        ● System Online
+      </span>
+
+    </header>
+
+
+    <!-- DASHBOARD STATISTICS -->
+    <section class="stats">
+
+      <div class="stat">
+        <p>Total Emails</p>
+        <h2 id="total">0</h2>
+      </div>
+
+      <div class="stat">
+        <p>Critical Issues</p>
+        <h2 id="critical">0</h2>
+      </div>
+
+      <div class="stat">
+        <p>Pending Tickets</p>
+        <h2 id="pending">0</h2>
+      </div>
+
+      <div class="stat">
+        <p>Resolved Tickets</p>
+        <h2 id="resolved">0</h2>
+      </div>
+
+    </section>
+
+
+    <!-- EMAIL INGESTION -->
+    <section class="panel">
+
+      <div class="section-heading">
+
+        <div>
+          <h2>Email Ingestion</h2>
+
+          <p class="muted">
+            Add customer emails for automatic analysis.
+          </p>
+        </div>
+
+        <button id="sampleBtn" class="secondary">
+          Load Sample Inbox
+        </button>
+
+      </div>
+
+
+      <textarea
+        id="emailInput"
+        placeholder="Paste customer email here...
+
+Example:
+
+From: john@gmail.com
+Subject: Refund not received
+Order ID: ORD12345
+
+I requested a refund 5 days ago but have not received it. Please help urgently.">
+      </textarea>
+
+
+      <div class="actions">
+
+        <button id="processBtn">
+          Analyze Email
+        </button>
+
+        <label class="upload">
+          Upload CSV / JSON
+
+          <input
+            type="file"
+            id="fileInput"
+            accept=".csv,.json">
+        </label>
+
+      </div>
+
+      <p id="message" class="muted"></p>
+
+    </section>
+
+
+    <!-- PRIORITY QUEUE -->
+    <section class="panel">
+
+      <div class="section-heading">
+
+        <div>
+          <h2>Priority Queue</h2>
+
+          <p class="muted">
+            Customer issues sorted by urgency.
+          </p>
+        </div>
+
+        <input
+          id="searchInput"
+          type="search"
+          placeholder="Search tickets...">
+
+      </div>
+
+
+      <div class="table-wrap">
+
+        <table>
+
+          <thead>
+            <tr>
+              <th>Ticket</th>
+              <th>Customer</th>
+              <th>Category</th>
+              <th>Urgency</th>
+              <th>Sentiment</th>
+              <th>SLA</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+
+          <tbody id="ticketList">
+          </tbody>
+
+        </table>
+
+      </div>
+
+    </section>
+
+
+    <!-- TICKET DETAILS -->
+    <section class="panel" id="tickets">
+
+      <h2>Ticket Details & Reply Draft</h2>
+
+      <p class="muted">
+        Select a ticket from the priority queue.
+      </p>
+
+      <div id="ticketDetails" class="details-empty">
+
+        Select a ticket to view its details.
+
+      </div>
+
+    </section>
+
+
+    <!-- FOOTER -->
+    <footer>
+
+      Smart Email Triage & Action Board
+
+      <p>Hackathon Prototype | 2026</p>
+
+    </footer>
+
+  </main>
+
+</div>
+
+
+<!-- DASHBOARD JAVASCRIPT -->
+<script src="js/dashboard.js"></script>
+
+</body>
+</html>

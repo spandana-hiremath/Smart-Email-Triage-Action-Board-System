@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Email Inbox | SmartTriage</title>
+  <link rel="stylesheet" href="css/email.css">
+</head>
+<body>
+
+<div class="layout">
+
+  <aside class="sidebar">
+    <h2>✉ SmartTriage</h2>
+    <p class="small">SUPPORT WORKSPACE</p>
+
+    <nav>
+      <a href="dashboard.html">▦ Dashboard</a>
+      <a class="active" href="inbox.html">✉ Email Inbox</a>
+      <a href="tickets.html">▤ Tickets</a>
+      <a href="action-board.html">⚡ Action Board</a>
+      <a href="index.html">← Home</a>
+    </nav>
+  </aside>
+
+  <main class="main">
+
+    <header class="topbar">
+      <div>
+        <h1>Email Inbox</h1>
+        <p>Manage and review incoming customer emails.</p>
+      </div>
+      <span class="online">● Workspace Active</span>
+    </header>
+
+    <section class="summary">
+      <div class="summary-card">
+        <p>Total Emails</p>
+        <h2 id="totalEmails">0</h2>
+      </div>
+      <div class="summary-card">
+        <p>Bug Reports</p>
+        <h2 id="bugCount">0</h2>
+      </div>
+      <div class="summary-card">
+        <p>Refund Requests</p>
+        <h2 id="refundCount">0</h2>
+      </div>
+      <div class="summary-card">
+        <p>Spam</p>
+        <h2 id="spamCount">0</h2>
+      </div>
+    </section>
+
+    <section class="inbox-panel">
+
+      <div class="toolbar">
+        <h2>All Messages</h2>
+
+        <input
+          type="search"
+          id="searchEmail"
+          placeholder="Search sender or subject..."
+        >
+
+        <select id="categoryFilter">
+          <option value="All">All Categories</option>
+          <option value="Bug Report">Bug Reports</option>
+          <option value="Refund Request">Refund Requests</option>
+          <option value="General Inquiry">General Inquiries</option>
+          <option value="Spam">Spam</option>
+        </select>
+
+        <select id="urgencyFilter">
+          <option value="All">All Priorities</option>
+          <option value="Critical">Critical</option>
+          <option value="High">High</option>
+          <option value="Medium">Medium</option>
+          <option value="Low">Low</option>
+        </select>
+      </div>
+
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>Ticket ID</th>
+              <th>Sender</th>
+              <th>Subject</th>
+              <th>Category</th>
+              <th>Urgency</th>
+              <th>Sentiment</th>
+              <th>Status</th>
+              <th>Details</th>
+            </tr>
+          </thead>
+          <tbody id="inboxList"></tbody>
+        </table>
+      </div>
+
+      <div id="emptyMessage" class="empty">
+        No emails found. Go to Dashboard and click Load Sample Inbox.
+      </div>
+
+    </section>
+
+    <section class="details-panel" id="emailDetails">
+      <h2>Email Details</h2>
+      <p>Select an email to view its complete details.</p>
+    </section>
+
+  </main>
+</div>
+
+<script src="js/email.js"></script>
+</body>
+</html>
