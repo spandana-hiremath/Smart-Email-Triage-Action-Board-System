@@ -32,8 +32,8 @@
         <input id="ticketSearch" type="search" placeholder="Search tickets or customers...">
         <select id="ticketStatusFilter">
           <option value="">All statuses</option>
-          <option>New</option><option>Open</option><option>In Progress</option>
-          <option>Pending</option><option>Escalated</option><option>Resolved</option>
+          <option>New</option><option>In Progress</option><option>Waiting for Customer</option>
+          <option>Resolved</option><option>Closed</option>
         </select>
         <select id="ticketPriorityFilter">
           <option value="">All priorities</option>
@@ -52,7 +52,7 @@
             <th>Ticket</th><th>Customer</th><th>Subject</th><th>Category</th>
             <th>Priority</th><th>Sentiment</th><th>SLA</th><th>Assigned Agent</th><th>Status</th><th>Details</th>
           </tr></thead>
-          <tbody id="ticketsList"><tr><td colspan="9">Loading tickets…</td></tr></tbody>
+          <tbody id="ticketsList"><tr><td colspan="10">Loading tickets…</td></tr></tbody>
         </table>
       </div>
     </section>

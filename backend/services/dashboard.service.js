@@ -3,6 +3,7 @@
 const { refreshSlaStatuses } = require("./sla.service");
 const { getDemoDataStatus } = require("./demo.service");
 const { getDemoCustomerName } = require("./email.service");
+const { getAgents } = require("./ticket.service");
 
 const EMAIL_CATEGORIES = [
   "Payment", "Shopping", "Orders", "Delivery", "Refunds",
@@ -16,18 +17,32 @@ function getDashboardStats(db) {
       (SELECT COUNT(*) FROM emails) AS totalEmails,
       (SELECT COUNT(*) FROM emails WHERE processing_status = 'review_needed') AS unprocessedEmails,
       COUNT(*) AS totalTickets,
-      COALESCE(SUM(CASE WHEN priority IN ('Critical', 'High') AND status != 'Resolved' THEN 1 ELSE 0 END), 0) AS urgentTickets,
-      COALESCE(SUM(CASE WHEN priority IN ('Critical', 'High') AND status != 'Resolved' THEN 1 ELSE 0 END), 0) AS highPriorityTickets,
-      COALESCE(SUM(CASE WHEN status != 'Resolved' THEN 1 ELSE 0 END), 0) AS openTickets,
+      COALESCE(SUM(CASE WHEN status = 'New' THEN 1 ELSE 0 END), 0) AS newTickets,
+      COALESCE(SUM(CASE WHEN status = 'In Progress' THEN 1 ELSE 0 END), 0) AS inProgressTickets,
+      COALESCE(SUM(CASE WHEN status = 'Waiting for Customer' THEN 1 ELSE 0 END), 0) AS waitingForCustomerTickets,
       COALESCE(SUM(CASE WHEN status = 'Resolved' THEN 1 ELSE 0 END), 0) AS resolvedTickets,
-      COALESCE(SUM(CASE WHEN sla_status = 'overdue' AND status != 'Resolved' THEN 1 ELSE 0 END), 0) AS overdueTickets,
-      COALESCE(SUM(CASE WHEN escalated = 1 AND status != 'Resolved' THEN 1 ELSE 0 END), 0) AS escalatedTickets,
+      COALESCE(SUM(CASE WHEN status = 'Closed' THEN 1 ELSE 0 END), 0) AS closedTickets,
+      COALESCE(SUM(CASE WHEN status NOT IN ('Resolved', 'Closed') THEN 1 ELSE 0 END), 0) AS openTickets,
+      COALESCE(SUM(CASE WHEN priority IN ('Critical', 'High') AND status NOT IN ('Resolved', 'Closed') THEN 1 ELSE 0 END), 0) AS urgentTickets,
+      COALESCE(SUM(CASE WHEN priority IN ('Critical', 'High') AND status NOT IN ('Resolved', 'Closed') THEN 1 ELSE 0 END), 0) AS highPriorityTickets,
+      COALESCE(SUM(CASE WHEN sla_status = 'overdue' AND status NOT IN ('Resolved', 'Closed') THEN 1 ELSE 0 END), 0) AS overdueTickets,
+      COALESCE(SUM(CASE WHEN escalated = 1 AND status NOT IN ('Resolved', 'Closed') THEN 1 ELSE 0 END), 0) AS escalatedTickets,
       COALESCE(SUM(CASE
-        WHEN (status = 'Resolved' AND resolved_at <= sla_due_at)
-          OR (status != 'Resolved' AND sla_status != 'overdue')
+        WHEN (status IN ('Resolved', 'Closed') AND resolved_at <= sla_due_at)
+          OR (status NOT IN ('Resolved', 'Closed') AND sla_status != 'overdue')
         THEN 1 ELSE 0 END), 0) AS slaCompliantTickets
     FROM tickets
   `).get();
+  const agentCounts = db.prepare(`
+    SELECT assigned_agent AS name, COUNT(*) AS count
+    FROM tickets WHERE assigned_agent IS NOT NULL
+    GROUP BY assigned_agent
+  `).all();
+  const countsByAgent = new Map(agentCounts.map((row) => [row.name, row.count]));
+  const ticketsByAgent = getAgents(db).map((name) => ({
+    name,
+    count: countsByAgent.get(name) || 0
+  }));
   const emailCategoryRows = db.prepare(`
     SELECT category AS name, COUNT(*) AS count
     FROM emails GROUP BY category ORDER BY category
@@ -118,6 +133,7 @@ function getDashboardStats(db) {
     ...totals,
     highPriorityEmails,
     pendingTickets: totals.openTickets,
+    ticketsByAgent,
     categoryCounts,
     categoryDistribution: emailCategoryDistribution,
     emailCategoryDistribution,
@@ -164,9 +180,9 @@ function getDashboardAnalytics(db) {
   `).get();
   const sla = db.prepare(`
     SELECT
-      SUM(CASE WHEN sla_status = 'approaching' AND status != 'Resolved' THEN 1 ELSE 0 END) AS approaching,
-      SUM(CASE WHEN sla_status = 'overdue' AND status != 'Resolved' THEN 1 ELSE 0 END) AS overdue,
-      SUM(CASE WHEN escalated = 1 AND status != 'Resolved' THEN 1 ELSE 0 END) AS escalated
+      SUM(CASE WHEN sla_status = 'approaching' AND status NOT IN ('Resolved', 'Closed') THEN 1 ELSE 0 END) AS approaching,
+      SUM(CASE WHEN sla_status = 'overdue' AND status NOT IN ('Resolved', 'Closed') THEN 1 ELSE 0 END) AS overdue,
+      SUM(CASE WHEN escalated = 1 AND status NOT IN ('Resolved', 'Closed') THEN 1 ELSE 0 END) AS escalated
     FROM tickets
   `).get();
 

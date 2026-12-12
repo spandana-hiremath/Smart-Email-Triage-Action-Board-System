@@ -9,6 +9,9 @@ function createTicketController(db) {
     list(request, response) {
       response.json({ tickets: tickets.listTickets(db, request.query) });
     },
+    agents(request, response) {
+      response.json({ agents: tickets.getAgents(db) });
+    },
     create(request, response) {
       response.status(201).json({ ticket: tickets.createTicket(db, request.body) });
     },
@@ -32,6 +35,20 @@ function createTicketController(db) {
         ticket: tickets.updateStatus(
           db, request.params.id, request.body?.status, request.body?.actor,
           request.body?.resolutionNote
+        )
+      });
+    },
+    assignment(request, response) {
+      response.json({
+        ticket: tickets.assignTicket(
+          db, request.params.id, request.body?.assignedAgent, request.body?.actor
+        )
+      });
+    },
+    note(request, response) {
+      response.status(201).json({
+        ticket: tickets.addInternalNote(
+          db, request.params.id, request.body?.note, request.body?.author
         )
       });
     },

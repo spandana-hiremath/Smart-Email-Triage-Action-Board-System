@@ -19,21 +19,30 @@ const CATEGORIES = [
 ];
 const URGENCIES = Object.keys(URGENCY_RANK);
 const STAGES = ["New", "Draft Ready", "Ticket Created", "Resolved"];
-const STATUSES = ["New", "Open", "In Progress", "Pending", "Resolved", "Escalated"];
+const STATUSES = ["New", "In Progress", "Waiting for Customer", "Resolved", "Closed"];
+const AGENTS = ["Alex Johnson", "Sarah Williams", "David Miller", "Emma Wilson"];
 const STATUS_TO_STAGE = {
   New: "New",
-  Open: "New",
   "In Progress": "Ticket Created",
-  Pending: "Draft Ready",
+  "Waiting for Customer": "Draft Ready",
   Resolved: "Resolved",
-  Escalated: "Ticket Created"
+  Closed: "Resolved"
 };
 const STAGE_TO_STATUS = {
-  New: "Open",
-  "Draft Ready": "Pending",
+  New: "New",
+  "Draft Ready": "Waiting for Customer",
   "Ticket Created": "In Progress",
   Resolved: "Resolved"
 };
+
+function getAgents(db) {
+  const existing = db.prepare(`
+    SELECT DISTINCT assigned_agent AS name
+    FROM tickets WHERE assigned_agent IS NOT NULL AND trim(assigned_agent) != ''
+    ORDER BY assigned_agent
+  `).all().map((row) => row.name);
+  return Array.from(new Set([...AGENTS, ...existing]));
+}
 
 function validateTicketId(db, id) {
   return requireTicket(db, id);
@@ -74,12 +83,12 @@ function listTickets(db, filters = {}) {
   return rows.map(serializeTicket);
 }
 
-function addHistory(db, ticketId, eventType, fieldName, oldValue, newValue, description, now) {
+function addHistory(db, ticketId, eventType, fieldName, oldValue, newValue, description, now, author = "system") {
   db.prepare(`
     INSERT INTO ticket_history
-      (ticket_id, event_type, field_name, old_value, new_value, description, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
-  `).run(ticketId, eventType, fieldName, oldValue, newValue, description, now);
+      (ticket_id, event_type, field_name, old_value, new_value, description, author, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(ticketId, eventType, fieldName, oldValue, newValue, description, author, now);
 }
 
 function createTicket(db, input) {
@@ -118,7 +127,7 @@ function createTicket(db, input) {
         (subject, category, urgency, priority, sentiment, confidence,
          reasoning_tags_json, issue_summary, suggested_action, customer_name, customer_email, order_id,
          assigned_agent, status, workflow_stage, sla_due_at, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Open', 'New', ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'New', 'New', ?, ?, ?)
     `).run(
       subject, category, priority, priority, sentiment,
       Number.isFinite(input.confidence) ? Math.min(1, Math.max(0, input.confidence)) : inferred.confidence,
@@ -185,6 +194,7 @@ function updateStage(db, id, stage, actor = "user", resolutionNote = "") {
   if (oldStage === stage) return getFullTicket(db, ticket.id);
   const now = new Date().toISOString();
   const status = STAGE_TO_STATUS[stage];
+  const author = String(actor || "user").trim().slice(0, 100) || "user";
 
   const update = db.transaction(() => {
     db.prepare(`
@@ -193,7 +203,7 @@ function updateStage(db, id, stage, actor = "user", resolutionNote = "") {
         CASE WHEN ? = '' THEN resolution_note ELSE ? END, updated_at = ?
       WHERE id = ?
     `).run(
-      stage, status, stage === "Resolved" ? now : null,
+      stage, status, stage === "Resolved" ? (ticket.resolved_at || now) : null,
       resolutionNote, resolutionNote, now, ticket.id
     );
     db.prepare(`
@@ -202,8 +212,20 @@ function updateStage(db, id, stage, actor = "user", resolutionNote = "") {
     `).run(ticket.id, oldStage, stage, String(actor).slice(0, 100), now);
     addHistory(
       db, ticket.id, "workflow_stage_changed", "workflow_stage", oldStage, stage,
-      `Workflow stage changed from ${oldStage} to ${stage}.`, now
+      `Workflow stage changed from ${oldStage} to ${stage}.`, now, author
     );
+    if (ticket.status !== status) {
+      addHistory(
+        db, ticket.id, "status_changed", "status", ticket.status, status,
+        `Ticket status changed from ${ticket.status} to ${status}.`, now, author
+      );
+      if (status === "Resolved" || status === "Closed") {
+        addHistory(
+          db, ticket.id, status === "Resolved" ? "ticket_resolved" : "ticket_closed",
+          "status", ticket.status, status, `Ticket ${status.toLowerCase()}.`, now, author
+        );
+      }
+    }
   });
   update();
   refreshSlaStatuses(db);
@@ -212,29 +234,100 @@ function updateStage(db, id, stage, actor = "user", resolutionNote = "") {
 
 function updateStatus(db, id, status, actor = "user", resolutionNote = "") {
   if (!STATUSES.includes(status)) throw new HttpError(400, "Invalid ticket status.");
-  refreshSlaStatuses(db);
-  let ticket = validateTicketId(db, id);
-  if (status === "Escalated" && !ticket.escalated) {
-    throw new HttpError(400, "Escalated status requires an SLA breach that has reached its escalation threshold.");
+  const ticket = validateTicketId(db, id);
+  if (typeof resolutionNote !== "string" || resolutionNote.length > 5000) {
+    throw new HttpError(400, "resolutionNote must be a string of at most 5000 characters.");
   }
+  if (ticket.status === status && !resolutionNote.trim()) return getFullTicket(db, ticket.id);
   const stage = STATUS_TO_STAGE[status];
-  if (ticket.workflow_stage !== stage) {
-    updateStage(db, id, stage, actor, resolutionNote);
-    ticket = validateTicketId(db, id);
-  }
-  if (ticket.status !== status) {
-    const now = new Date().toISOString();
+  const now = new Date().toISOString();
+  const author = String(actor || "user").trim().slice(0, 100) || "user";
+  const update = db.transaction(() => {
     db.prepare(`
-      UPDATE tickets
-      SET status = ?, resolved_at = ?, updated_at = ?
+      UPDATE tickets SET status = ?, workflow_stage = ?, resolved_at = ?,
+        resolution_note = CASE WHEN ? = '' THEN resolution_note ELSE ? END, updated_at = ?
       WHERE id = ?
-    `).run(status, status === "Resolved" ? (ticket.resolved_at || now) : null, now, ticket.id);
-    addHistory(
-      db, ticket.id, "status_changed", "status", ticket.status, status,
-      `Ticket status changed from ${ticket.status} to ${status}.`, now
+    `).run(
+      status, stage,
+      ["Resolved", "Closed"].includes(status) ? (ticket.resolved_at || now) : null,
+      resolutionNote, resolutionNote, now, ticket.id
     );
-  }
+    if (ticket.status !== status) {
+      addHistory(
+        db, ticket.id, "status_changed", "status", ticket.status, status,
+        `Ticket status changed from ${ticket.status} to ${status}.`, now, author
+      );
+      if (status === "Resolved" || status === "Closed") {
+        addHistory(
+          db, ticket.id, status === "Resolved" ? "ticket_resolved" : "ticket_closed",
+          "status", ticket.status, status, `Ticket ${status.toLowerCase()}.`, now, author
+        );
+      }
+    }
+    if (ticket.workflow_stage !== stage) {
+      db.prepare(`
+        INSERT INTO workflow_history (ticket_id, from_stage, to_stage, actor, created_at)
+        VALUES (?, ?, ?, ?, ?)
+      `).run(ticket.id, ticket.workflow_stage, stage, author, now);
+      addHistory(
+        db, ticket.id, "workflow_stage_changed", "workflow_stage",
+        ticket.workflow_stage, stage,
+        `Workflow stage changed from ${ticket.workflow_stage} to ${stage}.`, now, author
+      );
+    }
+  });
+  update();
   refreshSlaStatuses(db);
+  return getFullTicket(db, ticket.id);
+}
+
+function assignTicket(db, id, assignedAgent, actor = "user") {
+  const ticket = validateTicketId(db, id);
+  let agent = null;
+  if (assignedAgent !== null && assignedAgent !== "") {
+    if (typeof assignedAgent !== "string" || !assignedAgent.trim() || assignedAgent.trim().length > 100) {
+      throw new HttpError(400, "assignedAgent must be a non-empty name of at most 100 characters.");
+    }
+    agent = assignedAgent.trim();
+  }
+  if (ticket.assigned_agent === agent) return getFullTicket(db, ticket.id);
+
+  const now = new Date().toISOString();
+  const author = String(actor || "user").trim().slice(0, 100) || "user";
+  const oldAgent = ticket.assigned_agent || "Unassigned";
+  const newAgent = agent || "Unassigned";
+  const update = db.transaction(() => {
+    db.prepare("UPDATE tickets SET assigned_agent = ?, updated_at = ? WHERE id = ?")
+      .run(agent, now, ticket.id);
+    addHistory(
+      db, ticket.id, "ticket_assigned", "assigned_agent", ticket.assigned_agent,
+      agent, `Ticket assigned from ${oldAgent} to ${newAgent}.`, now, author
+    );
+  });
+  update();
+  return getFullTicket(db, ticket.id);
+}
+
+function addInternalNote(db, id, note, author) {
+  const ticket = validateTicketId(db, id);
+  if (typeof note !== "string" || !note.trim() || note.length > 5000) {
+    throw new HttpError(400, "note is required and must be at most 5000 characters.");
+  }
+  const noteAuthor = String(author || "").trim();
+  if (!getAgents(db).includes(noteAuthor)) {
+    throw new HttpError(400, "author must be a support agent listed by the ticket system.");
+  }
+  const now = new Date().toISOString();
+  const description = note.trim();
+  const save = db.transaction(() => {
+    db.prepare(`
+      INSERT INTO ticket_history
+        (ticket_id, event_type, description, author, created_at)
+      VALUES (?, 'internal_note', ?, ?, ?)
+    `).run(ticket.id, description, noteAuthor, now);
+    db.prepare("UPDATE tickets SET updated_at = ? WHERE id = ?").run(now, ticket.id);
+  });
+  save();
   return getFullTicket(db, ticket.id);
 }
 
@@ -256,6 +349,10 @@ module.exports = {
   updatePriority,
   updateStage,
   updateStatus,
+  assignTicket,
+  addInternalNote,
+  agents: AGENTS,
+  getAgents,
   resolveTicket,
   getTicket
 };

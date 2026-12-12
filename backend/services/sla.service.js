@@ -41,7 +41,7 @@ function refreshSlaStatuses(db, now = Date.now()) {
     SELECT t.id, t.priority, t.sla_due_at, t.sla_status, t.escalated, s.warning_minutes, s.escalation_minutes
     FROM tickets t
     JOIN sla_config s ON s.urgency = t.priority
-    WHERE t.status != 'Resolved'
+    WHERE t.status NOT IN ('Resolved', 'Closed')
   `).all();
   const update = db.prepare(`
     UPDATE tickets SET sla_status = ?, escalated = ?, updated_at = ?

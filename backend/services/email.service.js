@@ -85,7 +85,7 @@ function createIngestEmail(db, { isDemo = false } = {}) {
       (thread_id, subject, category, urgency, priority, sentiment, confidence,
        reasoning_tags_json, issue_summary, suggested_action, customer_name, customer_email, order_id,
        status, workflow_stage, sla_due_at, created_at, updated_at, is_demo)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Open', 'New', ?, ?, ?, ?)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'New', 'New', ?, ?, ?, ?)
   `);
   const insertEmail = db.prepare(`
     INSERT INTO emails
@@ -98,6 +98,11 @@ function createIngestEmail(db, { isDemo = false } = {}) {
     INSERT INTO ticket_history
       (ticket_id, event_type, description, created_at)
     VALUES (?, ?, ?, ?)
+  `);
+  const insertEmailActivity = db.prepare(`
+    INSERT INTO ticket_history
+      (ticket_id, event_type, description, author, created_at)
+    VALUES (?, 'email_received', ?, ?, ?)
   `);
   const insertWorkflow = db.prepare(`
     INSERT INTO workflow_history (ticket_id, from_stage, to_stage, actor, created_at)
@@ -154,14 +159,14 @@ function createIngestEmail(db, { isDemo = false } = {}) {
           WHERE id = ?
         `).run(now, email.orderId, threadId);
 
-        const reopened = matched.status === "Resolved";
+        const reopened = ["Resolved", "Closed"].includes(matched.status);
         db.prepare(`
           UPDATE tickets
           SET urgency = ?, priority = ?, sentiment = ?, confidence = ?,
               reasoning_tags_json = ?, issue_summary = ?, suggested_action = ?,
               customer_name = COALESCE(customer_name, ?),
               order_id = COALESCE(order_id, ?), sla_due_at = ?,
-              status = CASE WHEN ? THEN 'Open' ELSE status END,
+              status = CASE WHEN ? THEN 'New' ELSE status END,
               workflow_stage = CASE WHEN ? THEN 'New' ELSE workflow_stage END,
               resolved_at = CASE WHEN ? THEN NULL ELSE resolved_at END,
               updated_at = ?
@@ -173,6 +178,10 @@ function createIngestEmail(db, { isDemo = false } = {}) {
           email.customerName, email.orderId, dueAt, reopened ? 1 : 0,
           reopened ? 1 : 0, reopened ? 1 : 0, now, ticketId
         );
+        insertEmailActivity.run(
+          ticketId, `Customer email received: ${email.subject}`,
+          email.sender || email.senderEmail, now
+        );
         insertHistory.run(
           ticketId,
           "email_merged",
@@ -182,6 +191,11 @@ function createIngestEmail(db, { isDemo = false } = {}) {
           now
         );
         if (reopened) {
+          insertHistory.run(
+            ticketId, "status_changed",
+            `Ticket status changed from ${matched.status} to New after a customer follow-up.`,
+            now
+          );
           db.prepare(`
             INSERT INTO workflow_history (ticket_id, from_stage, to_stage, actor, created_at)
             VALUES (?, 'Resolved', 'New', 'system', ?)
@@ -218,6 +232,10 @@ function createIngestEmail(db, { isDemo = false } = {}) {
           email.customerName, email.orderId, bodyHash, now,
           classification.category === "Spam" ? "spam_filtered" : "processed",
           isDemo ? 1 : 0
+        );
+        insertEmailActivity.run(
+          ticketId, `Customer email received: ${email.subject}`,
+          email.sender || email.senderEmail, now
         );
         insertWorkflow.run(ticketId, now);
         insertHistory.run(ticketId, "ticket_created", "Ticket created from an incoming email.", now);
@@ -365,8 +383,8 @@ function getFullTicket(db, id) {
   ticket.emails = getEmailHistory(db, ticketRow.id);
   ticket.history = db.prepare(`
     SELECT id, event_type AS eventType, field_name AS fieldName,
-      old_value AS oldValue, new_value AS newValue, description, created_at AS createdAt
-    FROM ticket_history WHERE ticket_id = ? ORDER BY id
+      old_value AS oldValue, new_value AS newValue, description, author, created_at AS createdAt
+    FROM ticket_history WHERE ticket_id = ? ORDER BY created_at, id
   `).all(ticketRow.id);
   ticket.workflowHistory = db.prepare(`
     SELECT from_stage AS fromStage, to_stage AS toStage, actor, created_at AS createdAt

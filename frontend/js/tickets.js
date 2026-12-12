@@ -11,7 +11,16 @@ const filterElements = [
 ];
 
 let tickets = [];
+let agents = [];
 let selectedId = null;
+const STATUSES = ["New", "In Progress", "Waiting for Customer", "Resolved", "Closed"];
+
+function agentOptions(selected, includeUnassigned = true) {
+  const options = includeUnassigned
+    ? `<option value="">Unassigned</option>${agents.map((agent) => `<option value="${escapeHTML(agent)}"${selected === agent ? " selected" : ""}>${escapeHTML(agent)}</option>`).join("")}`
+    : agents.map((agent) => `<option value="${escapeHTML(agent)}"${selected === agent ? " selected" : ""}>${escapeHTML(agent)}</option>`).join("");
+  return options;
+}
 
 function escapeHTML(value) {
   return String(value ?? "").replace(/[&<>"']/g, (char) => ({
@@ -26,6 +35,10 @@ function setMessage(text, error = false) {
 
 function categoryClass(category) {
   return `category-${String(category || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
+}
+
+function statusClass(status) {
+  return `status-${String(status || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
 }
 
 function countdown(deadline) {
@@ -72,10 +85,12 @@ function renderTickets() {
       <td><span class="sla-state ${escapeHTML(ticket.sla.status)}">${escapeHTML(ticket.sla.status)}</span>
         ${ticket.sla.escalated ? '<strong class="escalated-label">Escalated</strong>' : ""}
         <span data-sla-deadline="${escapeHTML(ticket.sla.deadline)}"></span></td>
-      <td>${escapeHTML(ticket.assignedAgent || "Unassigned")}</td>
+      <td><select class="status-select" data-assignment-id="${escapeHTML(ticket.publicId)}" aria-label="Assign ${escapeHTML(ticket.publicId)}">
+        ${agentOptions(ticket.assignedAgent)}
+      </select></td>
       <td>
-        <select class="status-select" data-status-id="${escapeHTML(ticket.publicId)}" aria-label="Status for ${escapeHTML(ticket.publicId)}">
-          ${["New", "Open", "In Progress", "Pending", ...(ticket.sla.escalated || ticket.status === "Escalated" ? ["Escalated"] : []), "Resolved"].map((status) => `<option${ticket.status === status ? " selected" : ""}>${status}</option>`).join("")}
+        <select class="status-select status-control ${escapeHTML(statusClass(ticket.status))}" data-status-id="${escapeHTML(ticket.publicId)}" aria-label="Status for ${escapeHTML(ticket.publicId)}">
+          ${STATUSES.map((status) => `<option${ticket.status === status ? " selected" : ""}>${status}</option>`).join("")}
         </select>
       </td>
       <td><button type="button" data-ticket-id="${escapeHTML(ticket.publicId)}">View</button></td>
@@ -87,11 +102,15 @@ function renderTickets() {
 async function loadTickets() {
   listElement.innerHTML = '<tr><td colspan="10">Loading tickets…</td></tr>';
   try {
-    const result = await window.TriageApi.tickets();
+    const [result, agentResult] = await Promise.all([
+      window.TriageApi.tickets(),
+      window.TriageApi.agents()
+    ]);
     tickets = result.tickets;
+    agents = agentResult.agents;
     renderTickets();
   } catch (error) {
-    listElement.innerHTML = `<tr><td colspan="9">Could not load tickets: ${escapeHTML(error.message)}</td></tr>`;
+    listElement.innerHTML = `<tr><td colspan="10">Could not load tickets: ${escapeHTML(error.message)}</td></tr>`;
   }
 }
 
@@ -106,12 +125,17 @@ async function showDetails(id) {
       <div class="workflow-detail">
         <div class="workflow-detail-grid">
           <div><strong>Customer</strong>${escapeHTML(ticket.customerName || ticket.customerEmail)}</div>
-          <div><strong>Assigned agent</strong>${escapeHTML(ticket.assignedAgent || "Unassigned")}</div>
+          <div><strong>Customer email</strong>${escapeHTML(ticket.customerEmail)}</div>
+          <div><strong>Assigned agent</strong>
+            <select data-detail-assignment aria-label="Assigned support agent">${agentOptions(ticket.assignedAgent)}</select>
+          </div>
           <div><strong>Order</strong>${escapeHTML(ticket.orderId || "Not provided")}</div>
           <div><strong>Category / priority</strong>${escapeHTML(ticket.category)} / ${escapeHTML(ticket.priority)}</div>
           <div><strong>Sentiment</strong>${escapeHTML(ticket.sentiment)}</div>
           <div><strong>Stage</strong>${escapeHTML(ticket.workflowStage)}</div>
-          <div><strong>Status</strong>${escapeHTML(ticket.status)}</div>
+          <div><strong>Status</strong>
+            <select class="status-control ${escapeHTML(statusClass(ticket.status))}" data-detail-status aria-label="Ticket status">${STATUSES.map((status) => `<option${ticket.status === status ? " selected" : ""}>${status}</option>`).join("")}</select>
+          </div>
           <div><strong>Created</strong>${escapeHTML(new Date(ticket.createdAt).toLocaleString())}</div>
           <div><strong>Record</strong>${ticket.isDemo ? '<span class="sample-badge">FICTIONAL SAMPLE</span>' : "Live record"}</div>
           <div><strong>SLA</strong><span class="sla-state ${escapeHTML(ticket.sla.status)}">${escapeHTML(ticket.sla.status)}</span>
@@ -132,10 +156,24 @@ async function showDetails(id) {
         <h3>Rule-based reply suggestion (local fallback; never sent automatically)</h3>
         <textarea id="replySuggestion" rows="6">${escapeHTML(reply.suggestion)}</textarea>
         <p class="muted">${escapeHTML(reply.disclaimer)}</p>
-        <h3>Email history</h3>
-        <ol>${ticket.emails.map((email) => `<li><strong>${escapeHTML(new Date(email.receivedAt).toLocaleString())}</strong><p>${escapeHTML(email.body)}</p></li>`).join("") || "<li>No email history.</li>"}</ol>
-        <h3>Activity history</h3>
-        <ol>${ticket.history.map((item) => `<li>${escapeHTML(item.description)} — ${escapeHTML(new Date(item.createdAt).toLocaleString())}</li>`).join("")}</ol>
+        <h3>Customer email conversation</h3>
+        <ol class="email-conversation">${ticket.emails.map((email) => `
+          <li><strong>${escapeHTML(email.sender || email.senderEmail)} · ${escapeHTML(email.subject)}</strong>
+            <time>${escapeHTML(new Date(email.receivedAt).toLocaleString())}</time>
+            <p>${escapeHTML(email.body)}</p>
+          </li>`).join("") || "<li>No email history.</li>"}</ol>
+        <h3>Internal note</h3>
+        <label for="noteAuthor">Author</label>
+        <select id="noteAuthor">${agentOptions(ticket.assignedAgent, false)}</select>
+        <textarea id="internalNote" maxlength="5000" placeholder="Add a private note for the support team"></textarea>
+        <button type="button" id="saveInternalNote">Add internal note</button>
+        <h3>Activity timeline</h3>
+        <ol class="activity-timeline">${ticket.history.map((item) => `
+          <li class="${item.eventType === "internal_note" ? "internal-note" : ""}">
+            <span class="activity-kind">${item.eventType === "internal_note" ? "INTERNAL NOTE" : escapeHTML(item.eventType.replaceAll("_", " "))}</span>
+            <p>${escapeHTML(item.description)}</p>
+            <small>${escapeHTML(item.author || "System")} · ${escapeHTML(new Date(item.createdAt).toLocaleString())}</small>
+          </li>`).join("") || "<li>No activity recorded.</li>"}</ol>
         <h3>Workflow history</h3>
         <ol>${ticket.workflowHistory.map((item) => `<li>${escapeHTML(item.fromStage || "Created")} → ${escapeHTML(item.toStage)} by ${escapeHTML(item.actor)} — ${escapeHTML(new Date(item.createdAt).toLocaleString())}</li>`).join("") || "<li>No workflow changes recorded.</li>"}</ol>
       </div>
@@ -153,6 +191,18 @@ async function showDetails(id) {
         setMessage(`Update failed: ${error.message}`, true);
       }
     });
+    document.getElementById("saveInternalNote").addEventListener("click", async () => {
+      try {
+        const note = document.getElementById("internalNote").value;
+        const author = document.getElementById("noteAuthor").value;
+        await window.TriageApi.addInternalNote(id, note, author);
+        setMessage("Internal note saved.");
+        await loadTickets();
+        await showDetails(id);
+      } catch (error) {
+        setMessage(`Could not save internal note: ${error.message}`, true);
+      }
+    });
   } catch (error) {
     detailsElement.innerHTML = `<h2>Ticket details</h2><p class="page-message error">Could not load ticket: ${escapeHTML(error.message)}</p>`;
   }
@@ -164,15 +214,41 @@ listElement.addEventListener("click", (event) => {
 });
 listElement.addEventListener("change", async (event) => {
   const select = event.target.closest("[data-status-id]");
-  if (!select) return;
+  const assignment = event.target.closest("[data-assignment-id]");
+  if (!select && !assignment) return;
   try {
-    await window.TriageApi.updateStatus(select.dataset.statusId, select.value);
-    setMessage(`Ticket ${select.dataset.statusId} status saved.`);
+    const id = select ? select.dataset.statusId : assignment.dataset.assignmentId;
+    if (select) {
+      await window.TriageApi.updateStatus(id, select.value);
+      setMessage(`Ticket ${id} status saved.`);
+    } else {
+      await window.TriageApi.assignTicket(id, assignment.value || null);
+      setMessage(`Ticket ${id} assignment saved.`);
+    }
     await loadTickets();
-    if (selectedId === select.dataset.statusId) await showDetails(selectedId);
+    if (selectedId === id) await showDetails(selectedId);
   } catch (error) {
-    setMessage(`Status update failed: ${error.message}`, true);
+    setMessage(`Ticket update failed: ${error.message}`, true);
     await loadTickets();
+  }
+});
+detailsElement.addEventListener("change", async (event) => {
+  const status = event.target.closest("[data-detail-status]");
+  const assignment = event.target.closest("[data-detail-assignment]");
+  if (!status && !assignment) return;
+  try {
+    if (status) {
+      await window.TriageApi.updateStatus(selectedId, status.value);
+      setMessage(`Ticket status saved as ${status.value}.`);
+    } else {
+      await window.TriageApi.assignTicket(selectedId, assignment.value || null);
+      setMessage(`Ticket assigned to ${assignment.value || "Unassigned"}.`);
+    }
+    await loadTickets();
+    await showDetails(selectedId);
+  } catch (error) {
+    setMessage(`Ticket update failed: ${error.message}`, true);
+    await showDetails(selectedId);
   }
 });
 searchElement.addEventListener("input", renderTickets);

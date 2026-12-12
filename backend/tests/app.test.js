@@ -187,6 +187,12 @@ test("judge demo seed is idempotent, demonstrates smart features and removes onl
   assert.ok(demoEmails.every((item) =>
     item.customerName && item.priority && item.urgency && item.processingStatus
   ));
+  const demoAgents = new Set((await jsonRequest(baseUrl, "/api/tickets")).payload.tickets
+    .filter((ticket) => ticket.isDemo)
+    .map((ticket) => ticket.assignedAgent));
+  assert.deepEqual(demoAgents, new Set([
+    "Alex Johnson", "Sarah Williams", "David Miller", "Emma Wilson"
+  ]));
   const demoEmail = demoEmails
     .find((item) => item.senderEmail === "elena.fischer@example.test");
   assert.equal(demoEmail.isDemo, true);
@@ -205,13 +211,13 @@ test("judge demo seed is idempotent, demonstrates smart features and removes onl
   assert.equal(tickets.filter((ticket) => ticket.isDemo).length, 30);
   assert.ok(tickets.filter((ticket) => ticket.isDemo).every((ticket) => ticket.assignedAgent));
   assert.deepEqual(new Set(tickets.filter((ticket) => ticket.isDemo).map((ticket) => ticket.status)), new Set([
-    "New", "Open", "In Progress", "Pending", "Resolved", "Escalated"
+    "New", "In Progress", "Waiting for Customer", "Resolved", "Closed"
   ]));
   assert.ok(tickets.some((ticket) => ticket.isDemo && ticket.sla.status === "on_track"));
   assert.ok(tickets.some((ticket) => ticket.isDemo && ticket.sla.status === "approaching"));
   assert.ok(tickets.some((ticket) => ticket.isDemo && ticket.sla.status === "overdue" && !ticket.sla.escalated));
   assert.ok(tickets.some((ticket) => ticket.isDemo && ticket.sla.escalated));
-  const escalationTicket = tickets.find((ticket) => ticket.isDemo && ticket.status === "Escalated");
+  const escalationTicket = tickets.find((ticket) => ticket.isDemo && ticket.sla.escalated);
   const escalationDetails = (await jsonRequest(
     baseUrl, `/api/tickets/${escalationTicket.publicId}`
   )).payload.ticket;
@@ -403,6 +409,11 @@ test("exact duplicates and follow-ups merge into the original ticket", async () 
   assert.equal(duplicate.payload.duplicate, true);
   assert.equal(duplicate.payload.ticket.publicId, first.payload.ticket.publicId);
 
+  const closed = await jsonRequest(
+    baseUrl, `/api/tickets/${first.payload.ticket.publicId}/status`, "PATCH", { status: "Closed" }
+  );
+  assert.equal(closed.payload.ticket.status, "Closed");
+
   const followup = await jsonRequest(baseUrl, "/api/emails", "POST", email(
     "casey@example.test",
     "Re: Payment form fails during checkout",
@@ -410,8 +421,14 @@ test("exact duplicates and follow-ups merge into the original ticket", async () 
   ));
   assert.equal(followup.response.status, 200);
   assert.equal(followup.payload.ticket.publicId, first.payload.ticket.publicId);
+  assert.equal(followup.payload.ticket.status, "New");
   assert.equal(db.prepare("SELECT COUNT(*) AS count FROM tickets").get().count, 1);
   assert.equal(db.prepare("SELECT COUNT(*) AS count FROM emails").get().count, 3);
+  const reopened = (await jsonRequest(
+    baseUrl, `/api/tickets/${first.payload.ticket.publicId}`
+  )).payload.ticket;
+  assert.ok(reopened.history.some((entry) => entry.eventType === "ticket_reopened"));
+  assert.ok(reopened.history.some((entry) => /Closed to New/.test(entry.description)));
 });
 
 test("ticket status, priority, resolution note, reply suggestion and recommendations work", async () => {
@@ -430,16 +447,16 @@ test("ticket status, priority, resolution note, reply suggestion and recommendat
   assert.equal(progress.payload.ticket.workflowStage, "Ticket Created");
 
   const pending = await jsonRequest(baseUrl, `/api/tickets/${ticketId}/status`, "PATCH", {
-    status: "Pending"
+    status: "Waiting for Customer"
   });
   assert.equal(pending.response.status, 200);
-  assert.equal(pending.payload.ticket.status, "Pending");
+  assert.equal(pending.payload.ticket.status, "Waiting for Customer");
   assert.equal(pending.payload.ticket.workflowStage, "Draft Ready");
 
-  const falseEscalation = await jsonRequest(baseUrl, `/api/tickets/${ticketId}/status`, "PATCH", {
-    status: "Escalated"
+  const invalidStatus = await jsonRequest(baseUrl, `/api/tickets/${ticketId}/status`, "PATCH", {
+    status: "Open"
   });
-  assert.equal(falseEscalation.response.status, 400);
+  assert.equal(invalidStatus.response.status, 400);
 
   const backInProgress = await jsonRequest(baseUrl, `/api/tickets/${ticketId}/status`, "PATCH", {
     status: "In Progress"
@@ -477,6 +494,146 @@ test("ticket status, priority, resolution note, reply suggestion and recommendat
   assert.equal(suggestion.payload.mode, "local-rule-based");
   assert.match(suggestion.payload.disclaimer, /not AI-generated/);
   assert.match(suggestion.payload.suggestion, /mobile app/i);
+});
+
+test("ticket assignment, lifecycle statuses, internal notes, activity and dashboard persist", async () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "triage-ticket-management-"));
+  temporaryDirectories.push(directory);
+  const databasePath = path.join(directory, "tickets.sqlite");
+  const { db, server, baseUrl } = await startTestApp(databasePath);
+  const created = await jsonRequest(baseUrl, "/api/emails", "POST", email(
+    "ticket-owner@example.test",
+    "Please investigate my account issue",
+    "I cannot sign in to my account and need help resetting the password."
+  ));
+  const ticketId = created.payload.ticket.publicId;
+  assert.equal(created.response.status, 201);
+
+  const { payload: availableAgents } = await jsonRequest(baseUrl, "/api/tickets/agents");
+  assert.deepEqual(availableAgents.agents, [
+    "Alex Johnson", "Sarah Williams", "David Miller", "Emma Wilson"
+  ]);
+  const assigned = await jsonRequest(baseUrl, `/api/tickets/${ticketId}/assignment`, "PATCH", {
+    assignedAgent: "Alex Johnson"
+  });
+  assert.equal(assigned.payload.ticket.assignedAgent, "Alex Johnson");
+  const reassigned = await jsonRequest(baseUrl, `/api/tickets/${ticketId}/assignment`, "PATCH", {
+    assignedAgent: "Sarah Williams"
+  });
+  assert.equal(reassigned.payload.ticket.assignedAgent, "Sarah Williams");
+  const invalidAssignment = await jsonRequest(baseUrl, `/api/tickets/${ticketId}/assignment`, "PATCH", {
+    assignedAgent: 123
+  });
+  assert.equal(invalidAssignment.response.status, 400);
+
+  for (const status of ["In Progress", "Waiting for Customer", "Resolved", "Closed", "New"]) {
+    const changed = await jsonRequest(baseUrl, `/api/tickets/${ticketId}/status`, "PATCH", {
+      status,
+      actor: "Sarah Williams"
+    });
+    assert.equal(changed.response.status, 200);
+    assert.equal(changed.payload.ticket.status, status);
+  }
+  const closed = await jsonRequest(baseUrl, `/api/tickets/${ticketId}/status`, "PATCH", {
+    status: "Closed",
+    actor: "Sarah Williams"
+  });
+  assert.equal(closed.payload.ticket.status, "Closed");
+
+  const emptyNote = await jsonRequest(baseUrl, `/api/tickets/${ticketId}/notes`, "POST", {
+    note: " ",
+    author: "Sarah Williams"
+  });
+  assert.equal(emptyNote.response.status, 400);
+  const note = await jsonRequest(baseUrl, `/api/tickets/${ticketId}/notes`, "POST", {
+    note: "Verified the account lock and sent the customer password reset guidance.",
+    author: "Sarah Williams"
+  });
+  assert.equal(note.response.status, 201);
+
+  const details = (await jsonRequest(baseUrl, `/api/tickets/${ticketId}`)).payload.ticket;
+  assert.equal(details.emails.length, 1);
+  assert.match(details.emails[0].body, /cannot sign in/i);
+  assert.ok(details.history.some((entry) => entry.eventType === "email_received"));
+  assert.ok(details.history.some((entry) => entry.eventType === "ticket_assigned" && /Alex Johnson to Sarah Williams/.test(entry.description)));
+  assert.ok(details.history.some((entry) =>
+    entry.eventType === "internal_note" &&
+    entry.author === "Sarah Williams" &&
+    /password reset guidance/.test(entry.description)
+  ));
+  assert.ok(details.history.some((entry) => entry.eventType === "ticket_resolved"));
+  assert.ok(details.history.some((entry) => entry.eventType === "ticket_closed"));
+
+  const { payload: dashboard } = await jsonRequest(baseUrl, "/api/dashboard/stats");
+  assert.equal(dashboard.stats.totalTickets, 1);
+  assert.equal(dashboard.stats.closedTickets, 1);
+  assert.equal(dashboard.stats.ticketsByAgent.find((agent) => agent.name === "Sarah Williams").count, 1);
+
+  await new Promise((resolve) => server.close(resolve));
+  servers.splice(servers.indexOf(server), 1);
+  db.close();
+  databases.splice(databases.indexOf(db), 1);
+  const reopened = createDatabase(databasePath);
+  databases.push(reopened);
+  const persisted = getTicketById(reopened, details.id);
+  assert.equal(persisted.status, "Closed");
+  assert.equal(persisted.assignedAgent, "Sarah Williams");
+  const persistedHistory = reopened.prepare(`
+    SELECT event_type, author, description FROM ticket_history
+    WHERE ticket_id = ? AND event_type = 'internal_note'
+  `).get(details.id);
+  assert.equal(persistedHistory.author, "Sarah Williams");
+  assert.match(persistedHistory.description, /password reset guidance/);
+});
+
+test("legacy ticket statuses migrate without losing email or history relationships", async () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "triage-ticket-migration-"));
+  temporaryDirectories.push(directory);
+  const databasePath = path.join(directory, "legacy-tickets.sqlite");
+  const db = createDatabase(databasePath);
+  const original = createIngestEmail(db, { isDemo: true })(email(
+    "legacy@example.test",
+    "Refund is delayed",
+    "My refund for order ORD-4441 is still pending. Please check its status."
+  ));
+  db.pragma("foreign_keys = OFF");
+  db.exec(`
+    BEGIN;
+    CREATE TABLE tickets_legacy (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, public_id TEXT UNIQUE, thread_id INTEGER,
+      subject TEXT NOT NULL, category TEXT NOT NULL, urgency TEXT NOT NULL, priority TEXT NOT NULL,
+      sentiment TEXT NOT NULL, confidence REAL NOT NULL, reasoning_tags_json TEXT NOT NULL,
+      issue_summary TEXT NOT NULL, suggested_action TEXT NOT NULL DEFAULT '', customer_name TEXT,
+      customer_email TEXT NOT NULL, order_id TEXT,
+      status TEXT NOT NULL DEFAULT 'Open' CHECK (status IN ('New','Open','In Progress','Pending','Resolved','Escalated')),
+      workflow_stage TEXT NOT NULL, resolution_note TEXT, assigned_agent TEXT, sla_due_at TEXT NOT NULL,
+      sla_status TEXT NOT NULL DEFAULT 'on_track', escalated INTEGER NOT NULL DEFAULT 0,
+      is_demo INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+      resolved_at TEXT, FOREIGN KEY (thread_id) REFERENCES email_threads(id) ON DELETE SET NULL
+    );
+    INSERT INTO tickets_legacy
+      SELECT id, public_id, thread_id, subject, category, urgency, priority, sentiment, confidence,
+        reasoning_tags_json, issue_summary, suggested_action, customer_name, customer_email, order_id,
+        'Pending', workflow_stage, resolution_note, 'Avery Brooks', sla_due_at, sla_status,
+        escalated, 1, created_at, updated_at, resolved_at
+      FROM tickets;
+    DROP TABLE tickets;
+    ALTER TABLE tickets_legacy RENAME TO tickets;
+    COMMIT;
+  `);
+  db.close();
+  const migrated = createDatabase(databasePath);
+  databases.push(migrated);
+  const migratedTicket = getTicketById(migrated, original.ticket.id);
+  assert.equal(migratedTicket.status, "Waiting for Customer");
+  assert.equal(migratedTicket.assignedAgent, "Alex Johnson");
+  assert.equal(migrated.prepare("SELECT COUNT(*) AS count FROM emails WHERE ticket_id = ?").get(original.ticket.id).count, 1);
+  assert.ok(migrated.prepare(`
+    SELECT 1 FROM ticket_history
+    WHERE ticket_id = ? AND event_type = 'ticket_assigned'
+      AND old_value = 'Avery Brooks' AND new_value = 'Alex Johnson'
+  `).get(original.ticket.id));
+  assert.equal(migrated.prepare("PRAGMA foreign_key_check").all().length, 0);
 });
 
 test("CSV/JSON import validates records and duplicate submissions are idempotent", async () => {

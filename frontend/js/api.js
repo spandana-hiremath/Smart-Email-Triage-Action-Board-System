@@ -39,10 +39,15 @@
       const query = new URLSearchParams(filters).toString();
       return request(`/tickets${query ? `?${query}` : ""}`);
     },
+    agents: () => request("/tickets/agents"),
     ticket: (id) => request(`/tickets/${encodeURIComponent(id)}`),
     ticketEmails: (id) => request(`/tickets/${encodeURIComponent(id)}/emails`),
     updateStatus: (id, status, resolutionNote = "") =>
       request(`/tickets/${encodeURIComponent(id)}/status`, jsonRequest("PATCH", { status, resolutionNote })),
+    assignTicket: (id, assignedAgent) =>
+      request(`/tickets/${encodeURIComponent(id)}/assignment`, jsonRequest("PATCH", { assignedAgent })),
+    addInternalNote: (id, note, author) =>
+      request(`/tickets/${encodeURIComponent(id)}/notes`, jsonRequest("POST", { note, author })),
     updatePriority: (id, priority) =>
       request(`/tickets/${encodeURIComponent(id)}/priority`, jsonRequest("PATCH", { priority })),
     updateStage: (id, stage, resolutionNote = "") =>

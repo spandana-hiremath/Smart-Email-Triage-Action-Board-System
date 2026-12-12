@@ -54,6 +54,36 @@
   background: #fff;
 }
 
+.workflow-table select.status-control,
+.ticket-card select.status-control {
+  font-weight: 700;
+}
+
+.status-new {
+  color: #3558b8;
+  background-color: #edf2ff !important;
+}
+
+.status-in-progress {
+  color: #9a5a08;
+  background-color: #fff3dc !important;
+}
+
+.status-waiting-for-customer {
+  color: #7757a8;
+  background-color: #f5efff !important;
+}
+
+.status-resolved {
+  color: #147852;
+  background-color: #e8f7ef !important;
+}
+
+.status-closed {
+  color: #526174;
+  background-color: #eef1f5 !important;
+}
+
 .sla-state {
   display: inline-block;
   font-weight: 700;
@@ -103,6 +133,50 @@
   border: 1px solid #dce2ec;
   border-radius: 7px;
   font: inherit;
+}
+
+.workflow-detail select {
+  max-width: 100%;
+  padding: 8px;
+  border: 1px solid #dce2ec;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.email-conversation,
+.activity-timeline {
+  display: grid;
+  gap: 10px;
+  padding-left: 22px;
+}
+
+.email-conversation li,
+.activity-timeline li {
+  padding: 12px 14px;
+  border: 1px solid #e1e6f0;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.email-conversation time,
+.activity-timeline small {
+  display: block;
+  margin-top: 5px;
+  color: #718099;
+  font-size: 12px;
+}
+
+.activity-timeline .internal-note {
+  border-left: 4px solid #8064c7;
+  background: #f7f3ff;
+}
+
+.activity-kind {
+  color: #435fc0;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .06em;
+  text-transform: uppercase;
 }
 
 .board {

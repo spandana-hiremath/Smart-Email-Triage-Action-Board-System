@@ -7,7 +7,7 @@ const { HttpError } = require("../utils/errors");
 
 const BATCH_KEY = "judge-demo-v2";
 const BATCH_LABEL = "30 Fictional Customer Email Demo";
-const AGENTS = ["Avery Brooks", "Jordan Ellis", "Morgan Patel", "Riley Chen", "Taylor Kim"];
+const AGENTS = ["Alex Johnson", "Sarah Williams", "David Miller", "Emma Wilson", "Alex Johnson"];
 
 const TICKETS = [
   {
@@ -50,7 +50,7 @@ const TICKETS = [
     subject: "Please confirm payment was received for my order",
     body: "I completed the card payment for ORD-84126 and received a bank notification, but the order page has not updated yet. Could you confirm that the payment was received? Thanks for checking.",
     orderId: "ORD-84126",
-    status: "Resolved",
+    status: "Closed",
     agent: AGENTS[3],
     slaScenario: "healthy",
     resolutionNote: "Matched the bank authorization to the order and sent the customer confirmation."
@@ -348,11 +348,20 @@ const TICKETS = [
 
 const STAGE_BY_STATUS = {
   New: "New",
-  Open: "Ticket Created",
   "In Progress": "Ticket Created",
-  Pending: "Draft Ready",
+  "Waiting for Customer": "Draft Ready",
   Resolved: "Resolved",
-  Escalated: "Ticket Created"
+  Closed: "Resolved"
+};
+const NORMALIZED_STATUS = {
+  New: "New",
+  Open: "New",
+  "In Progress": "In Progress",
+  Pending: "Waiting for Customer",
+  "Waiting for Customer": "Waiting for Customer",
+  Resolved: "Resolved",
+  Closed: "Closed",
+  Escalated: "In Progress"
 };
 
 function getDemoDataStatus(db) {
@@ -444,16 +453,17 @@ function seedDemoData(db) {
       const config = getSlaConfig(db, row.priority);
       const receivedAt = initialReceivedAt.get(ticket.key);
       const dueAt = new Date(new Date(receivedAt).getTime() + config.response_minutes * 60000).toISOString();
-      const resolvedAt = ticket.status === "Resolved"
+      const status = NORMALIZED_STATUS[ticket.status];
+      const resolvedAt = ["Resolved", "Closed"].includes(status)
         ? new Date(Math.min(nowMs - 60000, new Date(dueAt).getTime() - 60000)).toISOString()
         : null;
-      const stage = STAGE_BY_STATUS[ticket.status];
+      const stage = STAGE_BY_STATUS[status];
 
       updateTicket.run(
-        ticket.status, stage, ticket.agent, ticket.resolutionNote || null,
+        status, stage, ticket.agent, ticket.resolutionNote || null,
         receivedAt, now, dueAt, resolvedAt, ticketId
       );
-      addHistory.run(ticketId, `Judge demo state: ${ticket.status}; assigned to ${ticket.agent}.`, now);
+      addHistory.run(ticketId, `Judge demo state: ${status}; assigned to ${ticket.agent}.`, now);
       if (stage !== "New") addWorkflow.run(ticketId, stage, now);
     });
 

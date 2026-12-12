@@ -58,6 +58,29 @@ function updateStats(stats) {
     `${stats.slaCompliance?.compliantTickets ?? 0} on time · ${stats.overdueTickets ?? 0} overdue · ${stats.escalatedTickets ?? 0} escalated`;
 }
 
+function renderTicketManagementStats(stats) {
+  const statuses = [
+    ["Total tickets", stats.totalTickets],
+    ["New", stats.newTickets],
+    ["In Progress", stats.inProgressTickets],
+    ["Waiting for Customer", stats.waitingForCustomerTickets],
+    ["Resolved", stats.resolvedTickets],
+    ["Closed", stats.closedTickets]
+  ];
+  document.getElementById("ticketStatusCards").innerHTML = statuses.map(([label, count]) => `
+    <div class="category-stat">
+      <span>${escapeHTML(label)}</span>
+      <strong>${escapeHTML(count ?? 0)}</strong>
+    </div>
+  `).join("");
+  document.getElementById("agentWorkload").innerHTML = (stats.ticketsByAgent || []).map((agent) => `
+    <div class="category-stat">
+      <span>${escapeHTML(agent.name)}</span>
+      <strong>${escapeHTML(agent.count)}</strong>
+    </div>
+  `).join("");
+}
+
 function categoryClass(category) {
   return `category-${String(category || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
 }
@@ -205,6 +228,7 @@ async function refreshDashboard() {
   document.getElementById("systemStatus").textContent =
     health.status === "ok" ? "● API Connected" : "● API Unavailable";
   updateStats(dashboard.stats);
+  renderTicketManagementStats(dashboard.stats);
   renderCategoryCards(dashboard.stats.categoryCounts || {});
   renderMetrics("priorityMetrics", dashboard.stats.priorityDistribution);
   renderMetrics("categoryMetrics", dashboard.stats.emailCategoryDistribution);
@@ -247,7 +271,7 @@ async function loadTicketDetails(id) {
       ${ticket.recommendations?.length ? `<div><strong>Similar resolved tickets</strong><ul>${ticket.recommendations.map((item) => `<li>${escapeHTML(item.publicId)} — ${escapeHTML(item.subject)}: ${escapeHTML(item.resolution || "Resolved ticket")}</li>`).join("")}</ul></div>` : ""}
       <label for="statusSelect"><strong>Update status</strong></label>
       <select id="statusSelect">
-        ${["New", "Open", "In Progress", "Pending", ...(ticket.sla.escalated || ticket.status === "Escalated" ? ["Escalated"] : []), "Resolved"].map((status) => `<option${ticket.status === status ? " selected" : ""}>${status}</option>`).join("")}
+        ${["New", "In Progress", "Waiting for Customer", "Resolved", "Closed"].map((status) => `<option${ticket.status === status ? " selected" : ""}>${status}</option>`).join("")}
       </select>
       <button type="button" id="saveStatus">Save status</button>
       <h3>Rule-based reply suggestion (local fallback; not AI-generated or sent)</h3>

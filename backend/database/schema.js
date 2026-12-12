@@ -32,7 +32,7 @@ const SCHEMA = `
     customer_name TEXT,
     customer_email TEXT NOT NULL,
     order_id TEXT,
-    status TEXT NOT NULL DEFAULT 'Open' CHECK (status IN ('New', 'Open', 'In Progress', 'Pending', 'Resolved', 'Escalated')),
+    status TEXT NOT NULL DEFAULT 'New' CHECK (status IN ('New', 'In Progress', 'Waiting for Customer', 'Resolved', 'Closed')),
     workflow_stage TEXT NOT NULL DEFAULT 'New' CHECK (workflow_stage IN ('New', 'Draft Ready', 'Ticket Created', 'Resolved')),
     resolution_note TEXT,
     assigned_agent TEXT,
@@ -80,6 +80,7 @@ const SCHEMA = `
     old_value TEXT,
     new_value TEXT,
     description TEXT NOT NULL,
+    author TEXT NOT NULL DEFAULT 'system',
     created_at TEXT NOT NULL,
     FOREIGN KEY (ticket_id) REFERENCES tickets(id) ON DELETE CASCADE
   );
@@ -128,9 +129,12 @@ function initializeSchema(db) {
   ensureColumn(db, "emails", "suggested_action", "TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, "emails", "is_demo", "INTEGER NOT NULL DEFAULT 0 CHECK (is_demo IN (0, 1))");
   ensureColumn(db, "email_threads", "is_demo", "INTEGER NOT NULL DEFAULT 0 CHECK (is_demo IN (0, 1))");
+  ensureColumn(db, "ticket_history", "author", "TEXT NOT NULL DEFAULT 'system'");
   migrateTicketStatuses(db);
   migrateCategories(db);
+  migrateTicketManagement(db);
   tagRecognizedLegacyDemoRecords(db);
+  normalizeDemoAssignments(db);
   db.exec(`
     CREATE INDEX IF NOT EXISTS idx_emails_ticket_id ON emails(ticket_id);
     CREATE INDEX IF NOT EXISTS idx_emails_thread_id ON emails(thread_id);
@@ -193,7 +197,7 @@ function migrateCategories(db) {
         customer_name TEXT,
         customer_email TEXT NOT NULL,
         order_id TEXT,
-        status TEXT NOT NULL DEFAULT 'Open' CHECK (status IN ('New', 'Open', 'In Progress', 'Pending', 'Resolved', 'Escalated')),
+        status TEXT NOT NULL DEFAULT 'New' CHECK (status IN ('New', 'In Progress', 'Waiting for Customer', 'Resolved', 'Closed')),
         workflow_stage TEXT NOT NULL DEFAULT 'New' CHECK (workflow_stage IN ('New', 'Draft Ready', 'Ticket Created', 'Resolved')),
         resolution_note TEXT,
         assigned_agent TEXT,
@@ -256,7 +260,13 @@ function migrateCategories(db) {
         END, urgency, priority, sentiment, confidence, reasoning_tags_json, issue_summary,
         CASE WHEN suggested_action = '' THEN 'Review the customer request and provide an appropriate response.'
           ELSE suggested_action END,
-        customer_name, customer_email, order_id, status, workflow_stage, resolution_note,
+        customer_name, customer_email, order_id,
+        CASE status
+          WHEN 'Open' THEN 'New'
+          WHEN 'Pending' THEN 'Waiting for Customer'
+          WHEN 'Escalated' THEN 'In Progress'
+          ELSE status
+        END, workflow_stage, resolution_note,
         assigned_agent, sla_due_at, sla_status, escalated, is_demo, created_at, updated_at, resolved_at
       FROM tickets;
       INSERT INTO emails_new (
@@ -339,6 +349,53 @@ function tagRecognizedLegacyDemoRecords(db) {
   `).run(seededAt, tagged, ticketCount);
 }
 
+function normalizeDemoAssignments(db) {
+  const assignments = [
+    ["Avery Brooks", "Alex Johnson"],
+    ["Jordan Ellis", "Sarah Williams"],
+    ["Morgan Patel", "David Miller"],
+    ["Riley Chen", "Emma Wilson"],
+    ["Taylor Kim", "Alex Johnson"]
+  ];
+  const updateAssignment = db.prepare(`
+    UPDATE tickets SET assigned_agent = ?, updated_at = ?
+    WHERE id = ? AND is_demo = 1
+  `);
+  const insertHistory = db.prepare(`
+    INSERT INTO ticket_history
+      (ticket_id, event_type, field_name, old_value, new_value, description, author, created_at)
+    VALUES (?, 'ticket_assigned', 'assigned_agent', ?, ?, ?, 'system', ?)
+  `);
+  const normalize = db.transaction(() => {
+    assignments.forEach(([oldAgent, newAgent]) => {
+      const rows = db.prepare(`
+        SELECT id FROM tickets WHERE is_demo = 1 AND assigned_agent = ?
+      `).all(oldAgent);
+      rows.forEach(({ id }) => {
+        const now = new Date().toISOString();
+        updateAssignment.run(newAgent, now, id);
+        insertHistory.run(
+          id, oldAgent, newAgent,
+          `Demo ticket reassigned from ${oldAgent} to ${newAgent} for the current support roster.`,
+          now
+        );
+      });
+    });
+    db.exec(`
+      UPDATE ticket_history
+      SET description = (
+        SELECT 'Judge demo state: ' || tickets.status || '; assigned to ' ||
+          COALESCE(tickets.assigned_agent, 'Unassigned') || '.'
+        FROM tickets
+        WHERE tickets.id = ticket_history.ticket_id
+      )
+      WHERE event_type = 'demo_state_set'
+        AND ticket_id IN (SELECT id FROM tickets WHERE is_demo = 1)
+    `);
+  });
+  normalize();
+}
+
 function ensureColumn(db, table, column, definition) {
   const columns = db.prepare(`PRAGMA table_info(${table})`).all();
   if (!columns.some((item) => item.name === column)) {
@@ -350,6 +407,7 @@ function migrateTicketStatuses(db) {
   const definition = db.prepare(`
     SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'tickets'
   `).get()?.sql || "";
+  if (definition.includes("'Waiting for Customer'") && definition.includes("'Closed'")) return;
   if (definition.includes("'Pending'")) return;
 
   const foreignKeysEnabled = db.prepare("PRAGMA foreign_keys").get().foreign_keys === 1;
@@ -401,6 +459,84 @@ function migrateTicketStatuses(db) {
       ALTER TABLE tickets_expanded RENAME TO tickets;
       COMMIT;
     `);
+  } catch (error) {
+    try {
+      db.exec("ROLLBACK");
+    } catch {
+      // The transaction may already have rolled back.
+    }
+    throw error;
+  } finally {
+    db.pragma(`foreign_keys = ${foreignKeysEnabled ? "ON" : "OFF"}`);
+  }
+}
+
+function migrateTicketManagement(db) {
+  const definition = db.prepare(`
+    SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'tickets'
+  `).get()?.sql || "";
+  if (definition.includes("'Waiting for Customer'") && definition.includes("'Closed'")) return;
+
+  const foreignKeysEnabled = db.prepare("PRAGMA foreign_keys").get().foreign_keys === 1;
+  db.pragma("foreign_keys = OFF");
+  try {
+    db.exec("BEGIN IMMEDIATE");
+    db.exec(`
+      CREATE TABLE tickets_managed (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        public_id TEXT UNIQUE,
+        thread_id INTEGER,
+        subject TEXT NOT NULL,
+        category TEXT NOT NULL CHECK (category IN (${CATEGORY_CHECK})),
+        urgency TEXT NOT NULL CHECK (urgency IN ('Critical', 'High', 'Medium', 'Low')),
+        priority TEXT NOT NULL CHECK (priority IN ('Critical', 'High', 'Medium', 'Low')),
+        sentiment TEXT NOT NULL CHECK (sentiment IN ('Positive', 'Neutral', 'Negative', 'Frustrated')),
+        confidence REAL NOT NULL CHECK (confidence >= 0 AND confidence <= 1),
+        reasoning_tags_json TEXT NOT NULL,
+        issue_summary TEXT NOT NULL,
+        suggested_action TEXT NOT NULL DEFAULT '',
+        customer_name TEXT,
+        customer_email TEXT NOT NULL,
+        order_id TEXT,
+        status TEXT NOT NULL DEFAULT 'New' CHECK (status IN ('New', 'In Progress', 'Waiting for Customer', 'Resolved', 'Closed')),
+        workflow_stage TEXT NOT NULL DEFAULT 'New' CHECK (workflow_stage IN ('New', 'Draft Ready', 'Ticket Created', 'Resolved')),
+        resolution_note TEXT,
+        assigned_agent TEXT,
+        sla_due_at TEXT NOT NULL,
+        sla_status TEXT NOT NULL DEFAULT 'on_track' CHECK (sla_status IN ('on_track', 'approaching', 'overdue')),
+        escalated INTEGER NOT NULL DEFAULT 0 CHECK (escalated IN (0, 1)),
+        is_demo INTEGER NOT NULL DEFAULT 0 CHECK (is_demo IN (0, 1)),
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        resolved_at TEXT,
+        FOREIGN KEY (thread_id) REFERENCES email_threads(id) ON DELETE SET NULL
+      );
+      INSERT INTO tickets_managed (
+        id, public_id, thread_id, subject, category, urgency, priority, sentiment,
+        confidence, reasoning_tags_json, issue_summary, suggested_action, customer_name,
+        customer_email, order_id, status, workflow_stage, resolution_note, assigned_agent,
+        sla_due_at, sla_status, escalated, is_demo, created_at, updated_at, resolved_at
+      )
+      SELECT id, public_id, thread_id, subject, category, urgency, priority, sentiment,
+        confidence, reasoning_tags_json, issue_summary, suggested_action, customer_name,
+        customer_email, order_id,
+        CASE status
+          WHEN 'Open' THEN 'New'
+          WHEN 'Pending' THEN 'Waiting for Customer'
+          WHEN 'Escalated' THEN 'In Progress'
+          ELSE status
+        END,
+        workflow_stage, resolution_note, assigned_agent, sla_due_at, sla_status,
+        escalated, is_demo, created_at, updated_at, resolved_at
+      FROM tickets;
+      DROP TABLE tickets;
+      ALTER TABLE tickets_managed RENAME TO tickets;
+    `);
+    const violations = db.prepare("PRAGMA foreign_key_check").all();
+    if (violations.length) {
+      throw new Error(`Ticket status migration left ${violations.length} foreign key violation(s)`);
+    }
+    db.exec("COMMIT");
   } catch (error) {
     try {
       db.exec("ROLLBACK");

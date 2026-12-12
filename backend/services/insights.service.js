@@ -99,7 +99,7 @@ function createReplySuggestion(ticket) {
 }
 
 function getEscalationRecommendation(ticket, frustrationRisk) {
-  if (ticket.escalated || ticket.status === "Escalated") {
+  if (ticket.escalated) {
     return {
       level: "immediate",
       recommendation: "The configured SLA escalation threshold has been crossed. Notify the support lead and send the customer a verified status update."
