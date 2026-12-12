@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tickets | SmartTriage</title>
+  <link rel="stylesheet" href="css/email.css">
+  <link rel="stylesheet" href="css/workflow.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <h2>✉ SmartTriage</h2>
+    <p class="small">SUPPORT WORKSPACE</p>
+    <nav>
+      <a href="dashboard.html">▦ Dashboard</a>
+      <a href="inbox.html">✉ Email Inbox</a>
+      <a class="active" href="tickets.html">▤ Tickets</a>
+      <a href="action-board.html">⚡ Action Board</a>
+      <a href="analytics.html">◷ Analytics</a>
+    </nav>
+  </aside>
+  <main class="main">
+    <header class="topbar">
+      <div><h1>Ticket Management</h1><p>Review and update tickets stored in the support database.</p></div>
+      <span class="online">● Database-backed</span>
+    </header>
+    <p id="ticketMessage" class="page-message" role="status" aria-live="polite"></p>
+    <section class="inbox-panel">
+      <div class="toolbar">
+        <h2>Tickets</h2>
+        <input id="ticketSearch" type="search" placeholder="Search tickets or customers...">
+        <select id="ticketStatusFilter">
+          <option value="">All statuses</option>
+          <option>New</option><option>Open</option><option>In Progress</option>
+          <option>Pending</option><option>Escalated</option><option>Resolved</option>
+        </select>
+        <select id="ticketPriorityFilter">
+          <option value="">All priorities</option>
+          <option>Critical</option><option>High</option><option>Medium</option><option>Low</option>
+        </select>
+        <select id="ticketCategoryFilter">
+          <option value="">All categories</option>
+          <option>Payment</option><option>Shopping</option><option>Orders</option><option>Delivery</option>
+          <option>Refunds</option><option>Account Issues</option><option>Technical Support</option>
+          <option>General Enquiries</option><option>Spam</option>
+        </select>
+      </div>
+      <div class="table-container">
+        <table class="workflow-table">
+          <thead><tr>
+            <th>Ticket</th><th>Customer</th><th>Subject</th><th>Category</th>
+            <th>Priority</th><th>Sentiment</th><th>SLA</th><th>Assigned Agent</th><th>Status</th><th>Details</th>
+          </tr></thead>
+          <tbody id="ticketsList"><tr><td colspan="9">Loading tickets…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+    <section class="details-panel" id="ticketDetails">
+      <h2>Ticket details</h2><p>Select a ticket to view its history and update its workflow.</p>
+    </section>
+  </main>
+</div>
+<script src="js/api.js"></script>
+<script src="js/tickets.js"></script>
+</body>
+</html>

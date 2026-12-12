@@ -185,13 +185,39 @@ button:hover {
 }
 
 .Medium {
-  color: #8a741c;
-  background: #fff8dc;
+  color: #315eb8;
+  background: #e7efff;
 }
 
 .Low {
   color: #13845e;
   background: #e2f6eb;
+}
+
+.category-tag {
+  display: inline-block;
+  padding: 5px 9px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.category-payment { color: #315eb8; background: #e7efff; }
+.category-shopping { color: #6d4bb3; background: #f0eaff; }
+.category-orders { color: #4559a8; background: #e9edff; }
+.category-delivery { color: #087c91; background: #e0f6f8; }
+.category-refunds { color: #a25c17; background: #fff0dc; }
+.category-account-issues { color: #a63e55; background: #ffe9ee; }
+.category-technical-support { color: #315eb8; background: #e7efff; }
+.category-general-enquiries { color: #13845e; background: #e2f6eb; }
+.category-spam { color: #677286; background: #eef0f4; }
+
+.sender-email {
+  display: block;
+  margin-top: 4px;
+  color: #8290a7;
+  font-size: 11px;
 }
 
 .empty {

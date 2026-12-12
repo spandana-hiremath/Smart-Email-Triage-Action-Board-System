@@ -1,0 +1,412 @@
+@import url("email.css");
+
+body {
+  font-family: Inter, "Segoe UI", Arial, sans-serif;
+  background: #f3f6fb;
+}
+
+.app {
+  display: flex;
+  min-height: 100vh;
+}
+
+.sidebar .muted,
+.main .muted {
+  color: #8290a7;
+}
+
+.sidebar .muted {
+  font-size: 11px;
+  margin-bottom: 20px;
+}
+
+.side-bottom {
+  margin-top: 40px;
+  color: #c8d1e1;
+}
+
+.side-bottom small {
+  display: block;
+  color: #9ba9c0;
+  margin-top: 5px;
+}
+
+.main > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.main > header h1 {
+  font-size: 25px;
+  line-height: 1.25;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin: 22px 0;
+}
+
+.category-statistics {
+  margin-bottom: 22px;
+}
+
+.category-statistics .section-heading {
+  margin-bottom: 12px;
+}
+
+.category-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.category-stat {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 1px solid #e8ebf2;
+  border-radius: 9px;
+  background: #fbfcfe;
+}
+
+.category-stat span {
+  color: #536077;
+  font-size: 13px;
+}
+
+.category-stat strong {
+  color: #202b40;
+  font-size: 17px;
+}
+
+.category-stat.category-payment { border-left: 3px solid #536fc4; }
+.category-stat.category-shopping { border-left: 3px solid #8a67c7; }
+.category-stat.category-orders { border-left: 3px solid #5668b5; }
+.category-stat.category-delivery { border-left: 3px solid #20a0af; }
+.category-stat.category-refunds { border-left: 3px solid #db9037; }
+.category-stat.category-account-issues { border-left: 3px solid #cb6075; }
+.category-stat.category-technical-support { border-left: 3px solid #497fc3; }
+.category-stat.category-general-enquiries { border-left: 3px solid #41a47d; }
+.category-stat.category-spam { border-left: 3px solid #9098a6; }
+
+.sample-management {
+  border: 1px solid #e5e9f2;
+}
+
+.sample-management .section-heading {
+  margin-bottom: 12px;
+}
+
+.sample-management #sampleMessage {
+  margin-bottom: 0;
+}
+
+.stat-note {
+  display: block;
+  margin-top: 8px;
+  color: #8290a7;
+  font-size: 12px;
+}
+
+.dashboard-link {
+  color: #405bb5;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.dashboard-link:hover {
+  text-decoration: underline;
+}
+
+.recent-email-table {
+  min-width: 760px;
+}
+
+.dashboard-insights {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.dashboard-insights .panel {
+  min-width: 0;
+}
+
+.dashboard-insights h2 {
+  margin-bottom: 14px;
+}
+
+.dashboard-metric {
+  display: grid;
+  grid-template-columns: minmax(90px, 1fr) 2fr 38px;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0;
+  font-size: 13px;
+}
+
+.dashboard-metric-bar {
+  height: 9px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: #edf0f5;
+}
+
+.dashboard-metric-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #5369c4;
+}
+
+.dashboard-metric.category-payment .dashboard-metric-bar > span { background: #536fc4; }
+.dashboard-metric.category-shopping .dashboard-metric-bar > span { background: #8a67c7; }
+.dashboard-metric.category-orders .dashboard-metric-bar > span { background: #5668b5; }
+.dashboard-metric.category-delivery .dashboard-metric-bar > span { background: #20a0af; }
+.dashboard-metric.category-refunds .dashboard-metric-bar > span { background: #db9037; }
+.dashboard-metric.category-account-issues .dashboard-metric-bar > span { background: #cb6075; }
+.dashboard-metric.category-technical-support .dashboard-metric-bar > span { background: #497fc3; }
+.dashboard-metric.category-general-enquiries .dashboard-metric-bar > span { background: #41a47d; }
+
+.activity-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding-left: 20px;
+}
+
+.activity-list li {
+  padding-left: 3px;
+}
+
+.activity-list li > div:first-child {
+  display: grid;
+  gap: 3px;
+}
+
+.activity-list small {
+  color: #8290a7;
+}
+
+.activity-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 5px;
+}
+
+.status-label {
+  color: #58667c;
+  font-size: 11px;
+}
+
+.panel button:disabled {
+  cursor: not-allowed;
+  opacity: .55;
+}
+
+.stat,
+.panel {
+  background: #fff;
+  border-radius: 12px;
+  padding: 22px;
+  box-shadow: 0 3px 15px #17233e0d;
+}
+
+.stat p {
+  color: #8290a7;
+  font-size: 14px;
+}
+
+.stat h2 {
+  color: #405bb5;
+  margin-top: 12px;
+  font-size: 29px;
+}
+
+.panel {
+  margin-bottom: 22px;
+}
+
+.section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 15px;
+  margin-bottom: 18px;
+}
+
+.section-heading p {
+  margin-top: 6px;
+}
+
+.panel textarea,
+.panel input[type="search"],
+.panel select {
+  width: 100%;
+  padding: 11px;
+  border: 1px solid #dce2ec;
+  border-radius: 7px;
+  font: inherit;
+}
+
+.panel > textarea {
+  min-height: 150px;
+  resize: vertical;
+  margin-bottom: 12px;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.upload {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: #eef1fa;
+  color: #33477e;
+  cursor: pointer;
+}
+
+.upload input {
+  max-width: 220px;
+}
+
+#message {
+  min-height: 20px;
+  margin-top: 12px;
+}
+
+.error-message {
+  color: #bb273a !important;
+}
+
+.warning-message {
+  padding: 10px;
+  border-radius: 6px;
+  background: #fff0d9;
+  color: #8c4c0b;
+}
+
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.table-wrap table {
+  min-width: 920px;
+}
+
+.ticket-detail-view {
+  display: grid;
+  gap: 14px;
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.detail-grid > div {
+  padding: 12px;
+  background: #f5f7fb;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+
+.detail-grid strong,
+.ticket-detail-view label strong {
+  display: block;
+  margin-bottom: 6px;
+}
+
+.sla-state {
+  display: inline-block;
+  margin-right: 6px;
+  font-weight: 700;
+  text-transform: capitalize;
+}
+
+.sla-state.approaching {
+  color: #ad671b;
+}
+
+.sla-state.overdue {
+  color: #bb273a;
+}
+
+.sla-state.on_track {
+  color: #13845e;
+}
+
+.ticket-detail-view #replyDraft {
+  width: 100%;
+  min-height: 130px;
+  padding: 12px;
+  border: 1px solid #dce2ec;
+  border-radius: 7px;
+  font: inherit;
+}
+
+.ticket-detail-view ol,
+.ticket-detail-view ul {
+  padding-left: 22px;
+}
+
+footer {
+  padding: 20px 0;
+  text-align: center;
+  color: #8290a7;
+}
+
+@media (max-width: 850px) {
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dashboard-insights {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .app {
+    display: block;
+  }
+
+  .sidebar {
+    width: 100%;
+  }
+
+  .sidebar nav {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .main {
+    padding: 14px;
+  }
+
+  .stats {
+    grid-template-columns: 1fr;
+  }
+
+  .detail-grid {
+    grid-template-columns: 1fr;
+  }
+}

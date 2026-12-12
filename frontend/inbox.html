@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Email Inbox | SmartTriage</title>
   <link rel="stylesheet" href="css/email.css">
+  <link rel="stylesheet" href="css/workflow.css">
 </head>
 <body>
 
@@ -19,7 +20,7 @@
       <a class="active" href="inbox.html">✉ Email Inbox</a>
       <a href="tickets.html">▤ Tickets</a>
       <a href="action-board.html">⚡ Action Board</a>
-      <a href="index.html">← Home</a>
+      <a href="analytics.html">◷ Analytics</a>
     </nav>
   </aside>
 
@@ -30,7 +31,7 @@
         <h1>Email Inbox</h1>
         <p>Manage and review incoming customer emails.</p>
       </div>
-      <span class="online">● Workspace Active</span>
+      <span class="online" id="workspaceStatus">● Checking connection</span>
     </header>
 
     <section class="summary">
@@ -39,16 +40,16 @@
         <h2 id="totalEmails">0</h2>
       </div>
       <div class="summary-card">
-        <p>Bug Reports</p>
-        <h2 id="bugCount">0</h2>
+        <p>High-Priority Emails</p>
+        <h2 id="highPriorityCount">0</h2>
       </div>
       <div class="summary-card">
-        <p>Refund Requests</p>
-        <h2 id="refundCount">0</h2>
+        <p>Unprocessed Emails</p>
+        <h2 id="unprocessedCount">0</h2>
       </div>
       <div class="summary-card">
-        <p>Spam</p>
-        <h2 id="spamCount">0</h2>
+        <p>Open Tickets</p>
+        <h2 id="openTicketCount">0</h2>
       </div>
     </section>
 
@@ -65,9 +66,14 @@
 
         <select id="categoryFilter">
           <option value="All">All Categories</option>
-          <option value="Bug Report">Bug Reports</option>
-          <option value="Refund Request">Refund Requests</option>
-          <option value="General Inquiry">General Inquiries</option>
+          <option value="Payment">Payment</option>
+          <option value="Shopping">Shopping</option>
+          <option value="Orders">Orders</option>
+          <option value="Delivery">Delivery</option>
+          <option value="Refunds">Refunds</option>
+          <option value="Account Issues">Account Issues</option>
+          <option value="Technical Support">Technical Support</option>
+          <option value="General Enquiries">General Enquiries</option>
           <option value="Spam">Spam</option>
         </select>
 
@@ -84,14 +90,14 @@
         <table>
           <thead>
             <tr>
-              <th>Ticket ID</th>
               <th>Sender</th>
               <th>Subject</th>
               <th>Category</th>
-              <th>Urgency</th>
+              <th>Priority</th>
               <th>Sentiment</th>
-              <th>Status</th>
-              <th>Details</th>
+              <th>Received Date</th>
+              <th>Processing Status</th>
+              <th>View Details</th>
             </tr>
           </thead>
           <tbody id="inboxList"></tbody>
@@ -99,7 +105,7 @@
       </div>
 
       <div id="emptyMessage" class="empty">
-        No emails found. Go to Dashboard and click Load Sample Inbox.
+        No emails found. Load clearly tagged sample records from the dashboard or submit an email.
       </div>
 
     </section>
@@ -112,7 +118,7 @@
   </main>
 </div>
 
-<script src="js/email-classifier.js"></script>
+<script src="js/api.js"></script>
 <script src="js/email.js"></script>
 </body>
 </html>

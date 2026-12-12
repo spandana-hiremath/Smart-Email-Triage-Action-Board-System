@@ -1,6 +1,7 @@
-const STORAGE_KEY = "smartTriageTickets";
+"use strict";
 
-const sampleBtn = document.getElementById("sampleBtn");
+const seedSampleBtn = document.getElementById("seedSampleBtn");
+const removeSampleBtn = document.getElementById("removeSampleBtn");
 const processBtn = document.getElementById("processBtn");
 const fileInput = document.getElementById("fileInput");
 const emailInput = document.getElementById("emailInput");
@@ -10,6 +11,7 @@ const ticketDetails = document.getElementById("ticketDetails");
 const message = document.getElementById("message");
 
 let tickets = [];
+let currentDetailsId = null;
 
 function escapeHTML(value) {
   return String(value ?? "").replace(/[&<>"']/g, (char) => ({
@@ -21,20 +23,15 @@ function escapeHTML(value) {
   })[char]);
 }
 
-function nextTicketId() {
-  let highest = 0;
-  tickets.forEach((ticket) => {
-    const number = Number(String(ticket.id).replace(/\D/g, ""));
-    if (number > highest) highest = number;
-  });
-  return `TKT-${String(highest + 1).padStart(4, "0")}`;
+function setMessage(text, isError = false) {
+  message.textContent = text;
+  message.classList.toggle("error-message", isError);
 }
 
-function readHeaders(text) {
-  const fromMatch = text.match(/^From:\s*(.+)$/im);
-  const subjectMatch = text.match(/^Subject:\s*(.+)$/im);
-  const orderMatch = text.match(/^(?:Order|Account|Invoice)\s*ID:\s*(.+)$/im);
-
+function readEmail(text) {
+  const from = text.match(/^From:\s*(.+)$/im);
+  const subject = text.match(/^Subject:\s*(.+)$/im);
+  const order = text.match(/^(?:Order|Account|Invoice)\s*ID:\s*(.+)$/im);
   const body = text
     .replace(/^From:\s*.+$/im, "")
     .replace(/^Subject:\s*.+$/im, "")
@@ -42,203 +39,328 @@ function readHeaders(text) {
     .trim();
 
   return {
-    sender: fromMatch ? fromMatch[1].trim() : "Unknown sender",
-    subject: subjectMatch ? subjectMatch[1].trim() : "Untitled email",
-    orderId: orderMatch ? orderMatch[1].trim() : "N/A",
-    body: body || text
+    sender: from ? from[1].trim() : "",
+    subject: subject ? subject[1].trim() : "",
+    orderId: order ? order[1].trim() : "",
+    body
   };
 }
 
-function createTicket(email) {
-  const parsed = typeof email.body === "string"
-    ? email
-    : readHeaders(String(email));
-
-  const result = window.EmailClassifier.classifyEmail({
-    subject: parsed.subject,
-    body: parsed.body
-  });
-
-  const body = String(parsed.body || "").trim();
-
-  return {
-    id: nextTicketId(),
-    sender: parsed.sender || "Unknown sender",
-    subject: parsed.subject || "Untitled email",
-    category: result.category,
-    urgency: result.urgency,
-    sentiment: result.sentiment,
-    status: "Open",
-    sla: result.urgency === "Critical" ? "1 hour"
-      : result.urgency === "High" ? "4 hours"
-      : result.urgency === "Medium" ? "1 day"
-      : "3 days",
-    summary: body ? body.slice(0, 180) : "No message body provided.",
-    reason: result.reasoningTags.join("; "),
-    confidence: 85,
-    orderId: parsed.orderId || "N/A",
-    history: [body || parsed.subject || "No message body provided."]
-  };
+function updateStats(stats) {
+  document.getElementById("total").textContent = stats.totalEmails ?? 0;
+  document.getElementById("unprocessed").textContent = stats.unprocessedEmails ?? 0;
+  document.getElementById("pending").textContent = stats.openTickets ?? 0;
+  document.getElementById("highPriorityEmails").textContent = stats.highPriorityEmails ?? 0;
+  document.getElementById("resolved").textContent = stats.resolvedTickets ?? 0;
+  document.getElementById("slaCompliance").textContent =
+    `${stats.slaCompliance?.percentage ?? 100}%`;
+  document.getElementById("slaSummary").textContent =
+    `${stats.slaCompliance?.compliantTickets ?? 0} on time · ${stats.overdueTickets ?? 0} overdue · ${stats.escalatedTickets ?? 0} escalated`;
 }
 
-function saveTickets() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(tickets));
+function categoryClass(category) {
+  return `category-${String(category || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
 }
 
-function loadTickets() {
-  try {
-    tickets = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-    if (!Array.isArray(tickets)) tickets = [];
-  } catch {
-    tickets = [];
+function renderCategoryCards(counts) {
+  const element = document.getElementById("emailCategoryCards");
+  element.innerHTML = Object.entries(counts).map(([category, count]) => `
+    <div class="category-stat ${escapeHTML(categoryClass(category))}">
+      <span>${escapeHTML(category)}</span>
+      <strong>${escapeHTML(count)}</strong>
+    </div>
+  `).join("");
+}
+
+function renderMetrics(elementId, rows) {
+  const element = document.getElementById(elementId);
+  const maximum = Math.max(1, ...rows.map((row) => row.count));
+  element.innerHTML = rows.length ? rows.map((row) => `
+    <div class="dashboard-metric ${escapeHTML(categoryClass(row.name))}">
+      <span>${escapeHTML(row.name)}</span>
+      <span class="dashboard-metric-bar"><span style="width:${Math.max(3, row.count / maximum * 100)}%"></span></span>
+      <strong>${escapeHTML(row.count)}</strong>
+    </div>
+  `).join("") : '<p class="muted">No stored records yet.</p>';
+}
+
+function renderRecentEmails(items, ticketsById) {
+  const list = document.getElementById("recentEmailList");
+  list.innerHTML = items.length ? items.slice(0, 8).map((item) => {
+    const ticket = ticketsById.get(item.ticketId);
+    const priority = ticket?.priority || item.priority || "—";
+    return `
+    <tr>
+      <td>${escapeHTML(item.customerName || item.customerEmail)}</td>
+      <td>${escapeHTML(item.subject)}</td>
+      <td><span class="category-tag ${escapeHTML(categoryClass(item.category))}">${escapeHTML(item.category)}</span></td>
+      <td><span class="tag ${escapeHTML(priority)}">${escapeHTML(priority)}</span></td>
+      <td>${escapeHTML(new Date(item.receivedAt).toLocaleString())}</td>
+      <td>${item.isDemo ? '<span class="sample-badge">SAMPLE</span>' : '<span class="muted">Live</span>'}</td>
+    </tr>
+  `;
+  }).join("") : '<tr><td colspan="6">No emails received yet.</td></tr>';
+}
+
+function renderRecentTicketActivity(items) {
+  const activity = document.getElementById("recentTicketActivity");
+  activity.innerHTML = items.length ? items.map((item) => `
+    <li>
+      <div>
+        <strong>${escapeHTML(item.customerName || item.customerEmail)}</strong>
+        <span>${escapeHTML(item.ticketId)} · ${escapeHTML(item.subject)}</span>
+        <small>${escapeHTML(new Date(item.updatedAt).toLocaleString())} · ${escapeHTML(item.priority)} priority</small>
+      </div>
+      <div class="activity-tags">
+        <span class="status-label">${escapeHTML(item.status)}</span>
+        ${item.isSample ? '<span class="sample-badge">SAMPLE</span>' : ""}
+      </div>
+    </li>
+  `).join("") : "<li>No recent activity.</li>";
+}
+
+function updateSampleControls(sample) {
+  const state = document.getElementById("sampleState");
+  const counts = document.getElementById("sampleCounts");
+  const banner = document.getElementById("sampleBanner");
+  const hasSampleRecords = sample.emailCount > 0 || sample.ticketCount > 0;
+  state.textContent = sample.active
+    ? "SAMPLE RECORDS ACTIVE"
+    : hasSampleRecords ? "Existing sample records identified" : "Sample records not loaded";
+  state.classList.toggle("sample-active", sample.active);
+  counts.textContent = hasSampleRecords
+    ? `${sample.emailCount} tagged sample emails · ${sample.ticketCount} tagged sample tickets`
+    : "Fictional records can be loaded once; repeated loads do not create duplicates.";
+  seedSampleBtn.disabled = sample.active;
+  removeSampleBtn.disabled = !hasSampleRecords;
+  banner.hidden = !hasSampleRecords;
+  banner.textContent = sample.active
+    ? `${sample.emailCount} fictional sample emails and ${sample.ticketCount} sample tickets are included in these live database metrics.`
+    : hasSampleRecords
+      ? `Fictional sample records are tagged separately and can be removed without deleting live records.`
+    : "";
+}
+
+function formatRemaining(deadline) {
+  const remaining = new Date(deadline).getTime() - Date.now();
+  if (!Number.isFinite(remaining)) return "SLA unavailable";
+  if (remaining <= 0) {
+    const overdue = Math.abs(remaining);
+    return `Overdue ${Math.floor(overdue / 3600000)}h ${Math.floor((overdue % 3600000) / 60000)}m`;
   }
-  updateStats();
-  renderTickets();
+  const hours = Math.floor(remaining / 3600000);
+  const minutes = Math.floor((remaining % 3600000) / 60000);
+  const seconds = Math.floor((remaining % 60000) / 1000);
+  return `${hours}h ${minutes}m ${seconds}s`;
 }
 
-function updateStats() {
-  document.getElementById("total").textContent =
-    tickets.reduce((sum, ticket) => sum + (ticket.history?.length || 1), 0);
-  document.getElementById("critical").textContent =
-    tickets.filter((ticket) => ticket.urgency === "Critical").length;
-  document.getElementById("pending").textContent =
-    tickets.filter((ticket) => ticket.status !== "Resolved").length;
-  document.getElementById("resolved").textContent =
-    tickets.filter((ticket) => ticket.status === "Resolved").length;
+function updateCountdowns() {
+  document.querySelectorAll("[data-sla-deadline]").forEach((element) => {
+    element.textContent = formatRemaining(element.dataset.slaDeadline);
+  });
 }
 
 function renderTickets() {
-  const query = searchInput.value.toLowerCase();
+  const query = searchInput.value.trim().toLowerCase();
   const rank = { Critical: 4, High: 3, Medium: 2, Low: 1 };
   const filtered = tickets
     .filter((ticket) => [
-      ticket.id,
-      ticket.sender,
+      ticket.publicId,
+      ticket.customerName,
+      ticket.customerEmail,
       ticket.subject,
       ticket.category,
-      ticket.summary
+      ticket.issueSummary
     ].join(" ").toLowerCase().includes(query))
-    .sort((a, b) => (rank[b.urgency] || 0) - (rank[a.urgency] || 0));
+    .sort((a, b) => (rank[b.priority] || 0) - (rank[a.priority] || 0));
 
   ticketList.innerHTML = filtered.map((ticket) => `
     <tr>
-      <td>${escapeHTML(ticket.id)}</td>
-      <td>${escapeHTML(ticket.sender)}</td>
-      <td>${escapeHTML(ticket.category)}</td>
-      <td>${escapeHTML(ticket.urgency)}</td>
+      <td>${escapeHTML(ticket.publicId)}</td>
+      <td>${escapeHTML(ticket.customerName || ticket.customerEmail)}</td>
+      <td><span class="category-tag ${escapeHTML(categoryClass(ticket.category))}">${escapeHTML(ticket.category)}</span></td>
+      <td><span class="tag ${escapeHTML(ticket.priority)}">${escapeHTML(ticket.priority)}</span></td>
       <td>${escapeHTML(ticket.sentiment)}</td>
-      <td>${escapeHTML(ticket.sla || "N/A")}</td>
+      <td>
+        <span class="sla-state ${escapeHTML(ticket.sla.status)}">${escapeHTML(ticket.sla.status)}</span>
+        <span data-sla-deadline="${escapeHTML(ticket.sla.deadline)}"></span>
+      </td>
+      <td>${escapeHTML(ticket.assignedAgent || "Unassigned")}</td>
       <td>${escapeHTML(ticket.status)}</td>
-      <td><button type="button" onclick="showTicketDetails('${escapeHTML(ticket.id)}')">View</button></td>
+      <td>${ticket.isDemo ? '<span class="sample-badge">SAMPLE</span>' : '<span class="muted">Live</span>'}</td>
+      <td><button type="button" class="view-ticket" data-ticket-id="${escapeHTML(ticket.publicId)}">View</button></td>
     </tr>
-  `).join("") || `
-    <tr><td colspan="8">No tickets match this search.</td></tr>
-  `;
+  `).join("") || '<tr><td colspan="10">No tickets match your search.</td></tr>';
+
+  updateCountdowns();
 }
 
-function showTicketDetails(id) {
-  const ticket = tickets.find((item) => item.id === id);
-  if (!ticket) return;
-
-  ticketDetails.className = "";
-  ticketDetails.innerHTML = `
-    <div class="detail-item"><strong>Ticket</strong>${escapeHTML(ticket.id)}</div>
-    <div class="detail-item"><strong>Customer</strong>${escapeHTML(ticket.sender)}</div>
-    <div class="detail-item"><strong>Subject</strong>${escapeHTML(ticket.subject)}</div>
-    <div class="detail-item"><strong>Category</strong>${escapeHTML(ticket.category)}</div>
-    <div class="detail-item"><strong>Urgency</strong>${escapeHTML(ticket.urgency)}</div>
-    <div class="detail-item"><strong>Sentiment</strong>${escapeHTML(ticket.sentiment)}</div>
-    <div class="detail-item"><strong>Classification reason</strong>${escapeHTML(ticket.reason)}</div>
-    <h3>Reply Draft</h3>
-    <textarea id="replyDraft" aria-label="Reply draft">Hello ${escapeHTML(ticket.sender)},\n\nThank you for contacting us. We have recorded this request and assigned it for review.\n\nBest,\nSupport Team</textarea>
-  `;
-  ticketDetails.scrollIntoView({ behavior: "smooth", block: "start" });
-}
-
-function addEmail(email) {
-  tickets.push(createTicket(email));
-  saveTickets();
-  updateStats();
+async function refreshDashboard() {
+  const [health, dashboard, ticketResult] = await Promise.all([
+    window.TriageApi.health(),
+    window.TriageApi.dashboard(),
+    window.TriageApi.tickets()
+  ]);
+  const sampleResult = await window.TriageApi.demoStatus();
+  document.getElementById("systemStatus").textContent =
+    health.status === "ok" ? "● API Connected" : "● API Unavailable";
+  updateStats(dashboard.stats);
+  renderCategoryCards(dashboard.stats.categoryCounts || {});
+  renderMetrics("priorityMetrics", dashboard.stats.priorityDistribution);
+  renderMetrics("categoryMetrics", dashboard.stats.emailCategoryDistribution);
+  renderMetrics("sentimentMetrics", dashboard.stats.sentimentDistribution);
+  tickets = ticketResult.tickets;
+  const ticketsById = new Map(tickets.map((ticket) => [ticket.id, ticket]));
+  renderRecentEmails(dashboard.stats.recentEmails || dashboard.stats.recentActivity, ticketsById);
+  renderRecentTicketActivity(dashboard.stats.recentTicketActivity || []);
+  updateSampleControls(sampleResult.demo);
   renderTickets();
-  return tickets[tickets.length - 1];
 }
 
-sampleBtn?.addEventListener("click", () => {
-  const samples = window.EmailClassifier.SAMPLE_EMAILS;
-  let added = 0;
+async function loadTicketDetails(id) {
+  currentDetailsId = id;
+  ticketDetails.textContent = "Loading ticket details…";
+  ticketDetails.className = "details-empty";
+  try {
+    const { ticket } = await window.TriageApi.ticket(id);
+    const reply = await window.TriageApi.replySuggestion(id);
+    ticketDetails.className = "ticket-detail-view";
+    ticketDetails.innerHTML = `
+      <div class="detail-grid">
+        <div><strong>Ticket</strong>${escapeHTML(ticket.publicId)}</div>
+        <div><strong>Customer</strong>${escapeHTML(ticket.customerName || ticket.customerEmail)}</div>
+        <div><strong>Subject</strong>${escapeHTML(ticket.subject)}</div>
+        <div><strong>Category / priority</strong>${escapeHTML(ticket.category)} / ${escapeHTML(ticket.priority)}</div>
+        <div><strong>Suggested action</strong>${escapeHTML(ticket.suggestedAction || "Review the customer request.")}</div>
+        <div><strong>Assigned agent</strong>${escapeHTML(ticket.assignedAgent || "Unassigned")}</div>
+        <div><strong>Sentiment</strong>${escapeHTML(ticket.sentiment)}</div>
+        <div><strong>Order ID</strong>${escapeHTML(ticket.orderId || "Not provided")}</div>
+        <div><strong>SLA</strong><span class="sla-state ${escapeHTML(ticket.sla.status)}">${escapeHTML(ticket.sla.status)}</span>
+          <span data-sla-deadline="${escapeHTML(ticket.sla.deadline)}"></span></div>
+        <div><strong>Stage</strong>${escapeHTML(ticket.workflowStage)}</div>
+        <div><strong>Record type</strong>${ticket.isDemo ? '<span class="sample-badge">FICTIONAL SAMPLE</span>' : "Live record"}</div>
+      </div>
+      <p><strong>Issue summary:</strong> ${escapeHTML(ticket.issueSummary)}</p>
+      <p><strong>Reasoning:</strong> ${escapeHTML((ticket.reasoningTags || []).join("; "))}</p>
+      ${ticket.frustrationRisk ? `<p class="warning-message">Customer frustration risk: ${escapeHTML(ticket.frustrationRisk.level)} — ${escapeHTML(ticket.frustrationRisk.reason)}</p>` : ""}
+      ${ticket.escalationRecommendation ? `<p class="warning-message"><strong>Rule-based escalation recommendation (${escapeHTML(ticket.escalationRecommendation.level)}):</strong> ${escapeHTML(ticket.escalationRecommendation.recommendation)}</p>` : ""}
+      ${ticket.recommendations?.length ? `<div><strong>Similar resolved tickets</strong><ul>${ticket.recommendations.map((item) => `<li>${escapeHTML(item.publicId)} — ${escapeHTML(item.subject)}: ${escapeHTML(item.resolution || "Resolved ticket")}</li>`).join("")}</ul></div>` : ""}
+      <label for="statusSelect"><strong>Update status</strong></label>
+      <select id="statusSelect">
+        ${["New", "Open", "In Progress", "Pending", ...(ticket.sla.escalated || ticket.status === "Escalated" ? ["Escalated"] : []), "Resolved"].map((status) => `<option${ticket.status === status ? " selected" : ""}>${status}</option>`).join("")}
+      </select>
+      <button type="button" id="saveStatus">Save status</button>
+      <h3>Rule-based reply suggestion (local fallback; not AI-generated or sent)</h3>
+      <textarea id="replyDraft" rows="6">${escapeHTML(reply.suggestion)}</textarea>
+      <p class="muted">${escapeHTML(reply.disclaimer)}</p>
+      <h3>Email history</h3>
+      <ol>${(ticket.emails || []).map((email) => `<li><strong>${escapeHTML(email.receivedAt)}</strong> — ${escapeHTML(email.body)}</li>`).join("")}</ol>
+    `;
+    updateCountdowns();
+    document.getElementById("saveStatus").addEventListener("click", async () => {
+      try {
+        const status = document.getElementById("statusSelect").value;
+        await window.TriageApi.updateStatus(id, status);
+        setMessage(`Ticket ${ticket.publicId} updated to ${status}.`);
+        await refreshDashboard();
+        await loadTicketDetails(id);
+      } catch (error) {
+        setMessage(`Could not update ticket: ${error.message}`, true);
+      }
+    });
+  } catch (error) {
+    ticketDetails.textContent = `Could not load ticket: ${error.message}`;
+    ticketDetails.className = "error-message";
+  }
+}
 
-  samples.forEach((sample) => {
-    const alreadyLoaded = tickets.some((ticket) =>
-      ticket.sender === sample.sender && ticket.subject === sample.subject
-    );
-    if (!alreadyLoaded) {
-      addEmail(sample);
-      added += 1;
-    }
-  });
-
-  message.textContent = added
-    ? `Loaded ${added} realistic sample emails and classified them.`
-    : "The five sample emails are already loaded.";
+ticketList.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-ticket-id]");
+  if (button) loadTicketDetails(button.dataset.ticketId);
 });
 
-processBtn?.addEventListener("click", () => {
+seedSampleBtn.addEventListener("click", async () => {
+  seedSampleBtn.disabled = true;
+  document.getElementById("sampleMessage").textContent = "Adding fictional sample emails and tickets to SQLite…";
+  try {
+    const result = await window.TriageApi.seedDemo();
+    document.getElementById("sampleMessage").textContent = result.demo.seeded
+      ? `Loaded ${result.demo.emailCount} fictional sample emails and ${result.demo.ticketCount} tickets.`
+      : "Sample records are already loaded; no duplicates were added.";
+    await refreshDashboard();
+  } catch (error) {
+    document.getElementById("sampleMessage").textContent = `Could not load sample records: ${error.message}`;
+  } finally {
+    if (!document.getElementById("sampleState").classList.contains("sample-active")) {
+      seedSampleBtn.disabled = false;
+    }
+  }
+});
+
+removeSampleBtn.addEventListener("click", async () => {
+  if (!window.confirm("Remove only fictional sample records? All live records will be preserved.")) return;
+  removeSampleBtn.disabled = true;
+  document.getElementById("sampleMessage").textContent = "Removing tagged sample records…";
+  try {
+    const result = await window.TriageApi.removeDemo();
+    document.getElementById("sampleMessage").textContent =
+      `Removed ${result.demo.emailCount} sample emails and ${result.demo.ticketCount} sample tickets. Live records were preserved.`;
+    await refreshDashboard();
+  } catch (error) {
+    document.getElementById("sampleMessage").textContent = `Could not remove sample records: ${error.message}`;
+  } finally {
+    removeSampleBtn.disabled = !document.getElementById("sampleState").classList.contains("sample-active");
+  }
+});
+
+processBtn.addEventListener("click", async () => {
   const text = emailInput.value.trim();
   if (!text) {
-    message.textContent = "Paste or type an email before analyzing.";
+    setMessage("Paste an email before analyzing.", true);
     return;
   }
 
-  const ticket = addEmail(readHeaders(text));
-  emailInput.value = "";
-  message.textContent =
-    `${ticket.id} classified as ${ticket.category} with ${ticket.urgency} urgency and ${ticket.sentiment} sentiment.`;
-  showTicketDetails(ticket.id);
+  const parsed = readEmail(text);
+  processBtn.disabled = true;
+  setMessage("Submitting and classifying email…");
+  try {
+    const result = await window.TriageApi.submitEmail(parsed);
+    emailInput.value = "";
+    const action = result.created ? "created a new ticket" : "merged into an existing ticket";
+    setMessage(`${result.email.publicId || result.ticket.publicId}: ${result.classification.category}, ${result.classification.urgency}, ${result.classification.sentiment}; ${action}.`);
+    await refreshDashboard();
+    await loadTicketDetails(result.ticket.publicId);
+  } catch (error) {
+    setMessage(`Email was not submitted: ${error.message}`, true);
+  } finally {
+    processBtn.disabled = false;
+  }
 });
 
-fileInput?.addEventListener("change", async () => {
+fileInput.addEventListener("change", async () => {
   const file = fileInput.files?.[0];
   if (!file) return;
 
+  setMessage(`Importing ${file.name}…`);
   try {
-    const text = await file.text();
-    let emails = [];
-
-    if (file.name.toLowerCase().endsWith(".json")) {
-      const parsed = JSON.parse(text);
-      emails = Array.isArray(parsed) ? parsed : parsed.emails;
-      if (!Array.isArray(emails)) throw new Error("JSON must contain an email array.");
-    } else {
-      const [headerLine, ...lines] = text.split(/\r?\n/).filter(Boolean);
-      const headers = headerLine.split(",").map((header) => header.trim().toLowerCase());
-      emails = lines.map((line) => {
-        const values = line.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/)
-          .map((value) => value.replace(/^"|"$/g, "").trim());
-        return Object.fromEntries(headers.map((header, index) => [header, values[index] || ""]));
-      });
-    }
-
-    emails.forEach((email) => {
-      addEmail({
-        sender: email.sender || email.from || "Unknown sender",
-        subject: email.subject || "Untitled email",
-        orderId: email.orderId || email.order_id || email.order || "N/A",
-        body: email.body || email.message || ""
-      });
-    });
-
-    message.textContent = `Imported and classified ${emails.length} email${emails.length === 1 ? "" : "s"}.`;
+    const result = await window.TriageApi.importFile(file);
+    setMessage(`Imported ${result.imported} emails; ${result.createdTickets} tickets created and ${result.mergedEmails} emails merged.`);
+    await refreshDashboard();
   } catch (error) {
-    message.textContent = `Could not import file: ${error.message}`;
+    setMessage(`Import failed: ${error.message}`, true);
   } finally {
     fileInput.value = "";
   }
 });
 
-searchInput?.addEventListener("input", renderTickets);
-window.showTicketDetails = showTicketDetails;
-window.addEventListener("storage", (event) => {
-  if (event.key === STORAGE_KEY) loadTickets();
-});
+searchInput.addEventListener("input", renderTickets);
+window.addEventListener("focus", () => refreshDashboard().catch((error) =>
+  setMessage(`Could not refresh dashboard: ${error.message}`, true)
+));
+window.setInterval(updateCountdowns, 1000);
 
-loadTickets();
+refreshDashboard().catch((error) => {
+  document.getElementById("systemStatus").textContent = "● API Unavailable";
+  setMessage(`Could not load dashboard data: ${error.message}`, true);
+  ticketList.innerHTML = '<tr><td colspan="8">Dashboard data is currently unavailable.</td></tr>';
+});

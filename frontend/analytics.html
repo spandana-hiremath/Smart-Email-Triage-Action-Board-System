@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Analytics | SmartTriage</title>
+  <link rel="stylesheet" href="css/email.css">
+  <link rel="stylesheet" href="css/workflow.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <h2>✉ SmartTriage</h2>
+    <p class="small">SUPPORT WORKSPACE</p>
+    <nav>
+      <a href="dashboard.html">▦ Dashboard</a>
+      <a href="inbox.html">✉ Email Inbox</a>
+      <a href="tickets.html">▤ Tickets</a>
+      <a href="action-board.html">⚡ Action Board</a>
+      <a class="active" href="analytics.html">◷ Analytics</a>
+      <a href="dashboard.html">▦ Dashboard</a>
+    </nav>
+  </aside>
+  <main class="main">
+    <header class="topbar">
+      <div><h1>Support Analytics</h1><p>Live aggregates calculated from stored emails and tickets.</p></div>
+      <span class="online">● Database-backed</span>
+    </header>
+    <p id="analyticsSampleNotice" class="sample-banner" hidden role="status"></p>
+    <p id="analyticsMessage" class="page-message" role="status" aria-live="polite"></p>
+    <section class="analytics-cards">
+      <article class="summary-card"><p>Emails (last 14 days)</p><h2 id="analyticsEmails">—</h2></article>
+      <article class="summary-card"><p>Customers with negative/frustrated messages (30 days)</p><h2 id="frustratedCustomers">—</h2></article>
+      <article class="summary-card"><p>SLA approaching</p><h2 id="slaApproaching">—</h2></article>
+      <article class="summary-card"><p>SLA overdue / escalated</p><h2><span id="slaOverdue">—</span> / <span id="slaEscalated">—</span></h2></article>
+    </section>
+    <section class="analytics-grid">
+      <article class="inbox-panel"><h2>Categories</h2><div id="categoryAnalytics"></div></article>
+      <article class="inbox-panel"><h2>Sentiment</h2><div id="sentimentAnalytics"></div></article>
+      <article class="inbox-panel"><h2>Daily email volume</h2><div id="volumeAnalytics"></div></article>
+    </section>
+  </main>
+</div>
+<script src="js/api.js"></script>
+<script src="js/analytics.js"></script>
+</body>
+</html>

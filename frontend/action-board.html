@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Action Board | SmartTriage</title>
+  <link rel="stylesheet" href="css/email.css">
+  <link rel="stylesheet" href="css/workflow.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <h2>✉ SmartTriage</h2>
+    <p class="small">SUPPORT WORKSPACE</p>
+    <nav>
+      <a href="dashboard.html">▦ Dashboard</a>
+      <a href="inbox.html">✉ Email Inbox</a>
+      <a href="tickets.html">▤ Tickets</a>
+      <a class="active" href="action-board.html">⚡ Action Board</a>
+      <a href="analytics.html">◷ Analytics</a>
+    </nav>
+  </aside>
+  <main class="main">
+    <header class="topbar">
+      <div><h1>Action Board</h1><p>Move support work through its persisted workflow stages.</p></div>
+      <span class="online">● Database-backed</span>
+    </header>
+    <p id="boardMessage" class="page-message" role="status" aria-live="polite"></p>
+    <section class="board" aria-label="Ticket workflow board">
+      <div class="board-lane" data-stage="New">
+        <h2>New <span class="lane-count">0</span></h2><div class="lane-tickets"></div>
+      </div>
+      <div class="board-lane" data-stage="Draft Ready">
+        <h2>Draft Ready <span class="lane-count">0</span></h2><div class="lane-tickets"></div>
+      </div>
+      <div class="board-lane" data-stage="Ticket Created">
+        <h2>Ticket Created <span class="lane-count">0</span></h2><div class="lane-tickets"></div>
+      </div>
+      <div class="board-lane" data-stage="Resolved">
+        <h2>Resolved <span class="lane-count">0</span></h2><div class="lane-tickets"></div>
+      </div>
+    </section>
+    <section class="details-panel" id="boardTicketDetails">
+      <h2>Ticket details</h2><p>Select a card to inspect its details.</p>
+    </section>
+  </main>
+</div>
+<script src="js/api.js"></script>
+<script src="js/action-board.js"></script>
+</body>
+</html>

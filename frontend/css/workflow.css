@@ -1,0 +1,253 @@
+.sidebar .small {
+  color: #9ba9c0;
+  font-size: 11px;
+  margin-bottom: 20px;
+}
+
+.page-message {
+  min-height: 22px;
+  margin: 14px 0;
+  color: #435fc0;
+}
+
+.page-message.error {
+  color: #bb273a;
+}
+
+.sample-banner {
+  margin: 18px 0;
+  padding: 12px 16px;
+  border: 1px solid #e7c56e;
+  border-radius: 9px;
+  background: #fff8df;
+  color: #745410;
+  font-weight: 700;
+}
+
+.sample-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: #fff2cc;
+  color: #785500;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .04em;
+  white-space: nowrap;
+}
+
+.sample-badge.sample-active {
+  background: #e7efff;
+  color: #3452a4;
+}
+
+.workflow-table {
+  min-width: 1080px;
+}
+
+.workflow-table select {
+  max-width: 140px;
+  padding: 7px;
+  border: 1px solid #dce2ec;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.sla-state {
+  display: inline-block;
+  font-weight: 700;
+  text-transform: capitalize;
+}
+
+.sla-state.approaching {
+  color: #ad671b;
+}
+
+.sla-state.overdue {
+  color: #bb273a;
+}
+
+.sla-state.on_track {
+  color: #13845e;
+}
+
+.workflow-detail {
+  display: grid;
+  gap: 14px;
+}
+
+.workflow-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.workflow-detail-grid > div,
+.ticket-card {
+  padding: 14px;
+  background: #f5f7fb;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+
+.workflow-detail-grid strong {
+  display: block;
+  margin-bottom: 6px;
+}
+
+.workflow-detail textarea {
+  width: 100%;
+  min-height: 90px;
+  padding: 10px;
+  border: 1px solid #dce2ec;
+  border-radius: 7px;
+  font: inherit;
+}
+
+.board {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(230px, 1fr));
+  align-items: start;
+  gap: 14px;
+  overflow-x: auto;
+  padding-bottom: 18px;
+}
+
+.board-lane {
+  min-height: 290px;
+  padding: 14px;
+  border-radius: 12px;
+  background: #eef1f7;
+  border: 2px solid transparent;
+}
+
+.board-lane.is-drop-target {
+  border-color: #435fc0;
+  background: #e8edff;
+}
+
+.board-lane h2 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+  font-size: 17px;
+}
+
+.lane-count {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border-radius: 50%;
+  background: #fff;
+  color: #405bb5;
+  font-size: 12px;
+}
+
+.lane-tickets {
+  display: grid;
+  gap: 10px;
+}
+
+.ticket-card {
+  border: 1px solid #e1e6f0;
+  background: #fff;
+  cursor: grab;
+  box-shadow: 0 2px 8px #17233e0a;
+}
+
+.ticket-card:active {
+  cursor: grabbing;
+}
+
+.ticket-card h3 {
+  margin: 7px 0;
+  font-size: 14px;
+}
+
+.ticket-card p {
+  margin-top: 5px;
+  color: #6d7b91;
+  font-size: 12px;
+}
+
+.ticket-card button {
+  margin-top: 9px;
+}
+
+.analytics-cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin: 18px 0;
+}
+
+.analytics-cards .summary-card {
+  padding: 18px;
+}
+
+.analytics-cards p {
+  color: #8290a7;
+  font-size: 13px;
+}
+
+.analytics-cards h2 {
+  margin-top: 10px;
+  color: #405bb5;
+}
+
+.analytics-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.analytics-grid h2 {
+  margin-bottom: 12px;
+}
+
+.metric-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) 2fr 45px;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.metric-bar {
+  height: 10px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #edf0f5;
+}
+
+.metric-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #6358c8;
+}
+
+.volume-list {
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+@media (max-width: 900px) {
+  .analytics-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 650px) {
+  .workflow-detail-grid,
+  .analytics-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .analytics-cards {
+    grid-template-columns: 1fr 1fr;
+  }
+}

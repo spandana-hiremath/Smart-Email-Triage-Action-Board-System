@@ -4,10 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-  <title>Smart Email Triage Dashboard</title>
+  <title>Smart Email Triage &amp; Action Board System</title>
 
   <!-- Dashboard CSS -->
   <link rel="stylesheet" href="css/dashboard.css">
+  <link rel="stylesheet" href="css/workflow.css">
 </head>
 
 <body>
@@ -22,9 +23,7 @@
     <p class="muted">SUPPORT WORKSPACE</p>
 
     <nav>
-      <a class="active" href="dashboard.html">
-        ▦ Dashboard
-      </a>
+      <a class="active" href="dashboard.html">▦ Dashboard</a>
 
       <a href="inbox.html">
         ✉ Email Inbox
@@ -38,14 +37,15 @@
         ⚡ Action Board
       </a>
 
-      <a href="index.html">
-        ← Back to Home
+      <a href="analytics.html">
+        ◷ Analytics
       </a>
+
     </nav>
 
     <div class="side-bottom">
       <p>Smart Email Triage</p>
-      <small>Hackathon Prototype</small>
+      <small>Support workspace</small>
     </div>
 
   </aside>
@@ -58,65 +58,82 @@
     <header>
 
       <div>
-        <h1>Support Dashboard</h1>
-        <p class="muted">
-          Manage customer emails intelligently.
-        </p>
+        <h1>Smart Email Triage &amp; Action Board System</h1>
+        <p class="muted">A live view of customer conversations, ticket priorities, and SLA health.</p>
       </div>
 
-      <span class="online">
-        ● System Online
+      <span class="online" id="systemStatus">
+        ● Checking connection
       </span>
 
     </header>
 
+    <p id="sampleBanner" class="sample-banner" hidden></p>
 
-    <!-- DASHBOARD STATISTICS -->
-    <section class="stats">
-
+    <section class="stats" aria-label="Live support metrics">
       <div class="stat">
-        <p>Total Emails</p>
-        <h2 id="total">0</h2>
+        <p>Total Emails Received</p>
+        <h2 id="total">—</h2>
       </div>
-
       <div class="stat">
-        <p>Critical Issues</p>
-        <h2 id="critical">0</h2>
+        <p>Unprocessed Emails</p>
+        <h2 id="unprocessed">—</h2>
       </div>
-
       <div class="stat">
-        <p>Pending Tickets</p>
-        <h2 id="pending">0</h2>
+        <p>Open Tickets</p>
+        <h2 id="pending">—</h2>
       </div>
-
+      <div class="stat">
+        <p>High-Priority Emails</p>
+        <h2 id="highPriorityEmails">—</h2>
+      </div>
       <div class="stat">
         <p>Resolved Tickets</p>
-        <h2 id="resolved">0</h2>
+        <h2 id="resolved">—</h2>
       </div>
-
+      <div class="stat sla-stat">
+        <p>SLA Status</p>
+        <h2 id="slaCompliance">—</h2>
+        <small id="slaSummary" class="stat-note">Loading live SLA status…</small>
+      </div>
     </section>
 
+    <section class="category-statistics panel" aria-label="Email counts by category">
+      <div class="section-heading">
+        <div>
+          <h2>Email Categories</h2>
+          <p class="muted">Live counts from classified messages in SQLite.</p>
+        </div>
+      </div>
+      <div id="emailCategoryCards" class="category-stat-grid"></div>
+    </section>
+
+    <section class="panel sample-management" aria-labelledby="sampleHeading">
+      <div class="section-heading">
+        <div>
+          <h2 id="sampleHeading">Fictional Sample Records</h2>
+          <p class="muted">Clearly tagged sample records are stored in SQLite. Loading is idempotent; removal affects only tagged samples.</p>
+        </div>
+        <span id="sampleState" class="sample-badge">Sample records not loaded</span>
+      </div>
+      <div class="actions">
+        <button id="seedSampleBtn" type="button">Load Sample Records</button>
+        <button id="removeSampleBtn" class="secondary" type="button" disabled>Remove Sample Records</button>
+        <span id="sampleCounts" class="muted"></span>
+      </div>
+      <p id="sampleMessage" class="muted" role="status" aria-live="polite"></p>
+    </section>
 
     <!-- EMAIL INGESTION -->
     <section class="panel">
-
       <div class="section-heading">
-
         <div>
           <h2>Email Ingestion</h2>
-
           <p class="muted">
             Add customer emails for automatic analysis.
           </p>
         </div>
-
-        <button id="sampleBtn" class="secondary">
-          Load Sample Inbox
-        </button>
-
       </div>
-
-
       <textarea
         id="emailInput"
         placeholder="Paste customer email here...
@@ -132,7 +149,6 @@ I requested a refund 5 days ago but have not received it. Please help urgently."
 
 
       <div class="actions">
-
         <button id="processBtn">
           Analyze Email
         </button>
@@ -145,22 +161,15 @@ I requested a refund 5 days ago but have not received it. Please help urgently."
             id="fileInput"
             accept=".csv,.json">
         </label>
-
       </div>
-
       <p id="message" class="muted"></p>
-
     </section>
-
 
     <!-- PRIORITY QUEUE -->
     <section class="panel">
-
       <div class="section-heading">
-
         <div>
-          <h2>Priority Queue</h2>
-
+          <h2>Priority Inbox</h2>
           <p class="muted">
             Customer issues sorted by urgency.
           </p>
@@ -170,14 +179,9 @@ I requested a refund 5 days ago but have not received it. Please help urgently."
           id="searchInput"
           type="search"
           placeholder="Search tickets...">
-
       </div>
-
-
       <div class="table-wrap">
-
         <table>
-
           <thead>
             <tr>
               <th>Ticket</th>
@@ -186,7 +190,9 @@ I requested a refund 5 days ago but have not received it. Please help urgently."
               <th>Urgency</th>
               <th>Sentiment</th>
               <th>SLA</th>
+              <th>Assigned Agent</th>
               <th>Status</th>
+              <th>Record</th>
               <th>Action</th>
             </tr>
           </thead>
@@ -197,14 +203,60 @@ I requested a refund 5 days ago but have not received it. Please help urgently."
         </table>
 
       </div>
-
     </section>
 
+    <section class="panel" aria-labelledby="recentEmailsHeading">
+      <div class="section-heading">
+        <div>
+          <h2 id="recentEmailsHeading">Recent Emails</h2>
+          <p class="muted">Latest messages received and classified by the application.</p>
+        </div>
+        <a class="dashboard-link" href="inbox.html">Open inbox</a>
+      </div>
+      <div class="table-wrap">
+        <table class="recent-email-table">
+          <thead>
+            <tr>
+              <th>Customer</th>
+              <th>Subject</th>
+              <th>Category</th>
+              <th>Priority</th>
+              <th>Received</th>
+              <th>Record</th>
+            </tr>
+          </thead>
+          <tbody id="recentEmailList">
+            <tr><td colspan="6">Loading recent emails…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="dashboard-insights">
+      <article class="panel">
+        <h2>Priority Distribution</h2>
+        <div id="priorityMetrics" class="dashboard-metrics"></div>
+      </article>
+      <article class="panel">
+        <h2>Email Category Distribution</h2>
+        <div id="categoryMetrics" class="dashboard-metrics"></div>
+      </article>
+      <article class="panel">
+        <h2>Customer Sentiment</h2>
+        <div id="sentimentMetrics" class="dashboard-metrics"></div>
+      </article>
+      <article class="panel">
+        <h2>Recent Ticket Activity</h2>
+        <ol id="recentTicketActivity" class="activity-list">
+          <li>Loading ticket activity…</li>
+        </ol>
+      </article>
+    </section>
 
     <!-- TICKET DETAILS -->
     <section class="panel" id="tickets">
 
-      <h2>Ticket Details & Reply Draft</h2>
+      <h2>Ticket Details &amp; Reply Draft</h2>
 
       <p class="muted">
         Select a ticket from the priority queue.
@@ -224,7 +276,7 @@ I requested a refund 5 days ago but have not received it. Please help urgently."
 
       Smart Email Triage & Action Board
 
-      <p>Hackathon Prototype | 2026</p>
+      <p>Live database-backed support workspace</p>
 
     </footer>
 
@@ -234,7 +286,7 @@ I requested a refund 5 days ago but have not received it. Please help urgently."
 
 
 <!-- DASHBOARD JAVASCRIPT -->
-<script src="js/email-classifier.js"></script>
+<script src="js/api.js"></script>
 <script src="js/dashbord.js"></script>
 
 </body>

@@ -26,12 +26,15 @@ function normalizeEmailInput(input) {
     throw new HttpError(400, "Each email must be an object.");
   }
 
-  let sender = trimField(input.sender || input.from, "sender");
-  let senderEmail = trimField(input.senderEmail || input.email, "senderEmail");
+  let sender = trimField(input.sender || input.from || input.sender_name, "sender");
+  let senderEmail = trimField(
+    input.senderEmail || input.senderemail || input.email || input.customerEmail,
+    "senderEmail"
+  );
   let subject = trimField(input.subject, "subject");
-  let body = trimField(input.body || input.message, "body");
-  let customerName = trimField(input.customerName, "customerName");
-  let orderId = trimField(input.orderId || input.order_id, "orderId");
+  let body = trimField(input.body || input.message || input.email_body, "body");
+  let customerName = trimField(input.customerName || input.customername, "customerName");
+  let orderId = trimField(input.orderId || input.orderid || input.order_id || input.order, "orderId");
   let receivedAt = trimField(input.receivedAt || input.date, "receivedAt");
 
   if (sender && !senderEmail) {
@@ -89,6 +92,7 @@ function parsePastedEmail(raw) {
   const text = trimField(raw, "email");
   const from = text.match(/^From:\s*(.+)$/im);
   const subject = text.match(/^Subject:\s*(.+)$/im);
+  const orderId = text.match(/^(?:Order|Account|Invoice)\s*(?:ID|Number)?\s*:\s*(.+)$/im);
   const body = text
     .replace(/^From:\s*.+$/im, "")
     .replace(/^Subject:\s*.+$/im, "")
@@ -98,6 +102,7 @@ function parsePastedEmail(raw) {
   return {
     sender: from ? from[1].trim() : "",
     subject: subject ? subject[1].trim() : "",
+    orderId: orderId ? orderId[1].trim() : "",
     body
   };
 }

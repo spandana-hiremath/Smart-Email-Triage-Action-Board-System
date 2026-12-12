@@ -7,14 +7,15 @@
   "scripts": {
     "start": "node backend/server.js",
     "dev": "node --watch backend/server.js",
-    "test": "node --test backend/tests/*.test.js"
+    "test": "node --test",
+    "demo:seed": "node backend/scripts/demo-data.js seed",
+    "demo:remove": "node backend/scripts/demo-data.js remove"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22.5.0"
   },
   "dependencies": {
-    "better-sqlite3": "^11.10.0",
-    "csv-parse": "^5.6.0",
+    "csv-parse": "^7.0.3",
     "express": "^4.21.2",
     "multer": "^2.0.2"
   }
