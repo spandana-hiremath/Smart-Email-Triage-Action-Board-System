@@ -58,7 +58,7 @@ function normalizeEmailInput(input) {
   }
 
   if (!subject || !body) {
-    const parsed = parsePastedEmail(`${sender}\n${subject}\n${body}`);
+    const parsed = parsePastedEmail(input.rawEmail || input.pastedEmail || body);
     subject = subject || parsed.subject;
     body = body || parsed.body;
   }

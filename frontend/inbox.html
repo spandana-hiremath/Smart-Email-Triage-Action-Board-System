@@ -57,6 +57,7 @@
 
       <div class="toolbar">
         <h2>All Messages</h2>
+        <button type="button" id="openComposeButton" aria-controls="composePanel" aria-expanded="false">＋ Compose / Add Email</button>
 
         <input
           type="search"
@@ -85,6 +86,41 @@
           <option value="Low">Low</option>
         </select>
       </div>
+
+      <section id="composePanel" class="compose-panel" hidden aria-labelledby="composeHeading">
+        <div class="compose-heading">
+          <div>
+            <h2 id="composeHeading">Add New Email</h2>
+            <p>Enter a customer message to classify it and add it to the support inbox.</p>
+          </div>
+          <button type="button" id="closeComposeButton" class="secondary-button">Close</button>
+        </div>
+        <form id="composeEmailForm" novalidate>
+          <div class="compose-fields">
+            <label>
+              Customer name
+              <input name="customerName" type="text" autocomplete="name" maxlength="200" required>
+            </label>
+            <label>
+              Customer email address
+              <input name="senderEmail" type="email" autocomplete="email" maxlength="254" required>
+            </label>
+            <label class="compose-full-width">
+              Email subject
+              <input name="subject" type="text" maxlength="1000" required>
+            </label>
+            <label class="compose-full-width">
+              Email message
+              <textarea name="body" rows="6" maxlength="10000" required></textarea>
+            </label>
+          </div>
+          <p id="composeFeedback" class="compose-feedback" role="status" aria-live="polite"></p>
+          <div class="compose-actions">
+            <button type="submit" id="submitEmailButton">Submit Email</button>
+            <span class="muted">Saved to the support database; nothing is sent to an external email service.</span>
+          </div>
+        </form>
+      </section>
 
       <div class="table-container">
         <table>

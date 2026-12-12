@@ -117,6 +117,100 @@ body {
   margin-right: auto;
 }
 
+.toolbar #openComposeButton {
+  padding: 11px 15px;
+  font-weight: 700;
+}
+
+.compose-panel {
+  margin: 0 0 22px;
+  padding: 22px;
+  border: 1px solid #dfe5f1;
+  border-radius: 12px;
+  background: #fbfcff;
+}
+
+.compose-heading,
+.compose-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.compose-heading {
+  margin-bottom: 18px;
+}
+
+.compose-heading p,
+.compose-actions .muted {
+  margin-top: 5px;
+  color: #8290a7;
+  font-size: 13px;
+}
+
+.compose-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+}
+
+.compose-fields label {
+  display: grid;
+  gap: 7px;
+  color: #536077;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.compose-fields input,
+.compose-fields textarea {
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid #dce2ec;
+  border-radius: 7px;
+  background: #fff;
+  color: #202b40;
+  font: inherit;
+}
+
+.compose-fields textarea {
+  resize: vertical;
+  min-height: 120px;
+}
+
+.compose-fields input:focus,
+.compose-fields textarea:focus {
+  outline: 2px solid #435fc055;
+  border-color: #435fc0;
+}
+
+.compose-full-width {
+  grid-column: 1 / -1;
+}
+
+.compose-feedback {
+  min-height: 20px;
+  margin: 12px 0;
+  color: #435fc0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.compose-feedback.error {
+  color: #bb273a;
+}
+
+.secondary-button {
+  background: #e9edf5;
+  color: #43516a;
+}
+
+.compose-actions {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+
 .toolbar input,
 .toolbar select {
   padding: 11px;
@@ -291,5 +385,17 @@ button:hover {
 
   .details-grid {
     grid-template-columns: 1fr;
+  }
+
+  .compose-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .compose-full-width {
+    grid-column: auto;
+  }
+
+  .compose-actions .muted {
+    line-height: 1.5;
   }
 }

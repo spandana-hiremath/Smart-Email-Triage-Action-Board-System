@@ -288,6 +288,77 @@ test("email submission classifies, persists, creates a ticket and updates dashbo
   assert.equal(list.emails[0].orderId, "ORD-1001");
 });
 
+test("manual email intake validates fields, saves duplicates, and attaches follow-ups", async () => {
+  const { db, baseUrl } = await startTestApp();
+  const invalid = await jsonRequest(baseUrl, "/api/emails", "POST", {
+    customerName: "Dana Brooks",
+    sender: "Dana Brooks",
+    senderEmail: "not-an-address",
+    subject: "Refund status",
+    body: "Please check the refund for order ORD-77182."
+  });
+  assert.equal(invalid.response.status, 400);
+
+  const missingMessage = await jsonRequest(baseUrl, "/api/emails", "POST", {
+    customerName: "Dana Brooks",
+    sender: "Dana Brooks",
+    senderEmail: "dana.brooks@example.test",
+    subject: "Refund status",
+    body: " "
+  });
+  assert.equal(missingMessage.response.status, 400);
+
+  const first = await jsonRequest(baseUrl, "/api/emails", "POST", {
+    customerName: "Dana Brooks",
+    sender: "Dana Brooks",
+    senderEmail: "dana.brooks@example.test",
+    subject: "Refund status for order ORD-77182",
+    body: "Hello, I returned my order ORD-77182 last week and the refund has not appeared. Please check the refund status and let me know when it will arrive."
+  });
+  assert.equal(first.response.status, 201);
+  assert.equal(first.payload.classification.category, "Refunds");
+  assert.equal(first.payload.email.customerName, "Dana Brooks");
+  assert.equal(first.payload.email.orderId, "ORD-77182");
+  assert.equal(first.payload.email.processingStatus, "processed");
+  assert.ok(first.payload.email.issueSummary);
+  assert.ok(first.payload.classification.suggestedAction);
+  const ticketId = first.payload.ticket.publicId;
+
+  const duplicate = await jsonRequest(baseUrl, "/api/emails", "POST", {
+    customerName: "Dana Brooks",
+    sender: "Dana Brooks",
+    senderEmail: "dana.brooks@example.test",
+    subject: "Refund status for order ORD-77182",
+    body: "Hello, I returned my order ORD-77182 last week and the refund has not appeared. Please check the refund status and let me know when it will arrive."
+  });
+  assert.equal(duplicate.response.status, 200);
+  assert.equal(duplicate.payload.duplicate, true);
+  assert.equal(duplicate.payload.ticket.publicId, ticketId);
+
+  const followup = await jsonRequest(baseUrl, "/api/emails", "POST", {
+    customerName: "Dana Brooks",
+    sender: "Dana Brooks",
+    senderEmail: "dana.brooks@example.test",
+    subject: "Re: Refund status for order ORD-77182",
+    body: "I am following up about my refund for order ORD-77182. It still has not arrived; could you share an update?"
+  });
+  assert.equal(followup.response.status, 200);
+  assert.equal(followup.payload.duplicate, false);
+  assert.equal(followup.payload.ticket.publicId, ticketId);
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM emails").get().count, 3);
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM tickets").get().count, 1);
+
+  const storedEmails = (await jsonRequest(baseUrl, "/api/emails")).payload.emails;
+  assert.equal(storedEmails.filter((item) => item.senderEmail === "dana.brooks@example.test").length, 3);
+  const ticket = (await jsonRequest(baseUrl, `/api/tickets/${ticketId}`)).payload.ticket;
+  assert.equal(ticket.emails.length, 3);
+  assert.ok(ticket.history.some((entry) => entry.eventType === "email_merged"));
+  const stats = (await jsonRequest(baseUrl, "/api/dashboard/stats")).payload.stats;
+  assert.equal(stats.totalEmails, 3);
+  assert.equal(stats.totalTickets, 1);
+  assert.equal(stats.categoryCounts.Refunds, 3);
+});
+
 test("exact duplicates and follow-ups merge into the original ticket", async () => {
   const { db, baseUrl } = await startTestApp();
   const first = await jsonRequest(baseUrl, "/api/emails", "POST", email(

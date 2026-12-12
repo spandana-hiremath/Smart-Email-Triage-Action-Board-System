@@ -5,6 +5,10 @@ const searchEmail = document.getElementById("searchEmail");
 const categoryFilter = document.getElementById("categoryFilter");
 const urgencyFilter = document.getElementById("urgencyFilter");
 const emailsMessage = document.getElementById("emptyMessage");
+const composePanel = document.getElementById("composePanel");
+const composeForm = document.getElementById("composeEmailForm");
+const composeFeedback = document.getElementById("composeFeedback");
+const submitEmailButton = document.getElementById("submitEmailButton");
 
 let emails = [];
 let ticketsById = new Map();
@@ -102,10 +106,12 @@ async function loadInbox() {
     ticketsById = new Map(ticketResult.tickets.map((ticket) => [ticket.id, ticket]));
     updateSummary();
     renderInbox();
+    return true;
   } catch (error) {
     document.getElementById("workspaceStatus").textContent = "● API Unavailable";
     emailsMessage.style.display = "block";
     emailsMessage.textContent = `Could not load inbox: ${error.message}`;
+    return false;
   }
 }
 
@@ -141,10 +147,82 @@ async function viewEmail(id) {
   details.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
+function showComposeFeedback(message, isError = false) {
+  composeFeedback.textContent = message;
+  composeFeedback.classList.toggle("error", isError);
+}
+
+function openCompose() {
+  composePanel.hidden = false;
+  document.getElementById("openComposeButton").setAttribute("aria-expanded", "true");
+  composePanel.scrollIntoView({ behavior: "smooth", block: "start" });
+  composeForm.elements.customerName.focus();
+}
+
+function closeCompose() {
+  composePanel.hidden = true;
+  document.getElementById("openComposeButton").setAttribute("aria-expanded", "false");
+}
+
+async function submitComposedEmail(event) {
+  event.preventDefault();
+  showComposeFeedback("");
+  if (!composeForm.reportValidity()) return;
+
+  const formData = new FormData(composeForm);
+  const customerName = formData.get("customerName").trim();
+  const email = {
+    customerName,
+    sender: customerName,
+    senderEmail: formData.get("senderEmail").trim(),
+    subject: formData.get("subject").trim(),
+    body: formData.get("body").trim()
+  };
+  if (!email.customerName || !email.senderEmail || !email.subject || !email.body) {
+    showComposeFeedback("Please complete all four fields before submitting.", true);
+    return;
+  }
+
+  submitEmailButton.disabled = true;
+  submitEmailButton.textContent = "Processing…";
+  showComposeFeedback("Classifying the email and saving it to the support database…");
+  try {
+    const result = await window.TriageApi.submitEmail(email);
+    searchEmail.value = "";
+    categoryFilter.value = "All";
+    urgencyFilter.value = "All";
+    const refreshed = await loadInbox();
+    if (!refreshed) {
+      showComposeFeedback("The email was saved, but the inbox could not refresh. Reopen this page to view it.", true);
+      return;
+    }
+
+    const status = result.duplicate
+      ? "Exact duplicate saved to the existing conversation"
+      : result.created
+        ? "New ticket created"
+        : "Follow-up attached to the matching conversation";
+    showComposeFeedback(
+      `${status}: ${result.ticket.publicId} · ${result.classification.category} · ` +
+      `${result.classification.urgency} priority · ${result.classification.sentiment} sentiment.`
+    );
+    composeForm.reset();
+    await viewEmail(result.email.id);
+  } catch (error) {
+    showComposeFeedback(`Email was not saved: ${error.message}`, true);
+  } finally {
+    submitEmailButton.disabled = false;
+    submitEmailButton.textContent = "Submit Email";
+  }
+}
+
 inboxList.addEventListener("click", (event) => {
   const button = event.target.closest("[data-email-id]");
   if (button) viewEmail(button.dataset.emailId);
 });
+document.getElementById("openComposeButton").addEventListener("click", openCompose);
+document.getElementById("closeComposeButton").addEventListener("click", closeCompose);
+composeForm.addEventListener("submit", submitComposedEmail);
 searchEmail.addEventListener("input", renderInbox);
 categoryFilter.addEventListener("change", renderInbox);
 urgencyFilter.addEventListener("change", renderInbox);
