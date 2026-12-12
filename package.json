@@ -1,0 +1,21 @@
+{
+  "name": "smart-email-triage-action-board",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Smart Email Triage and Action Board System",
+  "main": "backend/server.js",
+  "scripts": {
+    "start": "node backend/server.js",
+    "dev": "node --watch backend/server.js",
+    "test": "node --test backend/tests/*.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.10.0",
+    "csv-parse": "^5.6.0",
+    "express": "^4.21.2",
+    "multer": "^2.0.2"
+  }
+}
