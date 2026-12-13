@@ -187,7 +187,9 @@ function createIngestEmail(db, { isDemo = false } = {}) {
           "email_merged",
           matched.exactBody
             ? "Duplicate email recorded in the existing ticket thread."
-            : "Follow-up email merged into the existing ticket thread.",
+            : matched.semanticMatch
+              ? "Semantically similar duplicate email recorded in the existing ticket thread."
+              : "Follow-up email merged into the existing ticket thread.",
           now
         );
         if (reopened) {
@@ -254,7 +256,8 @@ function createIngestEmail(db, { isDemo = false } = {}) {
       ticket: getTicketById(db, outcome.ticketId),
       threadId: outcome.threadId,
       created: outcome.created,
-      duplicate: Boolean(matched && matched.exactBody),
+      duplicate: Boolean(matched && (matched.exactBody || matched.semanticMatch)),
+      duplicateType: matched?.duplicateType || null,
       classification: outcome.classification
     };
   };

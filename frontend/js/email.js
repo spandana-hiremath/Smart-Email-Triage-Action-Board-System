@@ -199,7 +199,9 @@ async function submitComposedEmail(event) {
     }
 
     const status = result.duplicate
-      ? "Exact duplicate saved to the existing conversation"
+      ? result.duplicateType === "semantic"
+        ? "Semantically similar duplicate saved to the existing conversation"
+        : "Exact duplicate saved to the existing conversation"
       : result.created
         ? "New ticket created"
         : "Follow-up attached to the matching conversation";

@@ -121,6 +121,14 @@ const DEFAULT_SLA_CONFIG = [
 
 function initializeSchema(db) {
   db.exec(SCHEMA);
+  db.exec(`
+    DROP TABLE IF EXISTS personal_tasks;
+    DROP TABLE IF EXISTS personal_emails;
+    DROP TABLE IF EXISTS gmail_connections;
+    DROP TABLE IF EXISTS gmail_oauth_states;
+    DROP TABLE IF EXISTS app_sessions;
+    DROP TABLE IF EXISTS ticket_drafts;
+  `);
   ensureColumn(db, "tickets", "resolution_note", "TEXT");
   ensureColumn(db, "tickets", "assigned_agent", "TEXT");
   ensureColumn(db, "tickets", "suggested_action", "TEXT NOT NULL DEFAULT ''");

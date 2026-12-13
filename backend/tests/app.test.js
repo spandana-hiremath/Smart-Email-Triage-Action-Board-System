@@ -711,3 +711,75 @@ test("database records remain after closing and reopening the SQLite file", () =
   databases.push(reopened);
   assert.equal(reopened.prepare("SELECT COUNT(*) AS count FROM email_threads").get().count, 1);
 });
+
+test("semantically similar customer emails attach to the existing ticket", async () => {
+  const { db, baseUrl } = await startTestApp();
+  const original = await jsonRequest(baseUrl, "/api/emails", "POST", email(
+    "semantic-refund@example.test",
+    "Refund missing for order ORD-9001",
+    "I requested a refund for order ORD-9001 because the item was returned, but the money has not reached my account."
+  ));
+  assert.equal(original.response.status, 201);
+
+  const reworded = await jsonRequest(baseUrl, "/api/emails", "POST", email(
+    "semantic-refund@example.test",
+    "Reimbursement status for ORD-9001",
+    "Please check the reimbursement for ORD-9001; the returned item amount is still missing from my bank."
+  ));
+  assert.equal(reworded.response.status, 200);
+  assert.equal(reworded.payload.duplicate, true);
+  assert.equal(reworded.payload.duplicateType, "semantic");
+  assert.equal(reworded.payload.ticket.publicId, original.payload.ticket.publicId);
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM tickets").get().count, 1);
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM emails").get().count, 2);
+  const ticket = (await jsonRequest(
+    baseUrl, `/api/tickets/${original.payload.ticket.publicId}`
+  )).payload.ticket;
+  assert.ok(ticket.history.some((entry) =>
+    entry.eventType === "email_merged" &&
+    /Semantically similar duplicate/.test(entry.description)
+  ));
+
+  const differentOrder = await jsonRequest(baseUrl, "/api/emails", "POST", email(
+    "semantic-refund@example.test",
+    "Confirm refund status for ORD-9002",
+    "Please confirm the refund status for order ORD-9002."
+  ));
+  assert.equal(differentOrder.response.status, 201);
+  assert.equal(differentOrder.payload.duplicate, false);
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM tickets").get().count, 2);
+});
+
+test("personal and Gmail-only tables are removed without deleting support records", () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "triage-personal-cleanup-"));
+  temporaryDirectories.push(directory);
+  const databasePath = path.join(directory, "cleanup.sqlite");
+  const firstDb = createDatabase(databasePath);
+  createIngestEmail(firstDb)(email(
+    "cleanup-support@example.test",
+    "Refund status",
+    "Please check the refund status for order ORD-9101."
+  ));
+  firstDb.exec(`
+    CREATE TABLE personal_emails (id INTEGER PRIMARY KEY);
+    CREATE TABLE personal_tasks (id INTEGER PRIMARY KEY);
+    CREATE TABLE gmail_connections (id INTEGER PRIMARY KEY);
+    CREATE TABLE gmail_oauth_states (state_hash TEXT PRIMARY KEY);
+    CREATE TABLE app_sessions (session_hash TEXT PRIMARY KEY);
+    CREATE TABLE ticket_drafts (ticket_id INTEGER PRIMARY KEY);
+  `);
+  firstDb.close();
+
+  const reopened = createDatabase(databasePath);
+  databases.push(reopened);
+  assert.equal(reopened.prepare("SELECT COUNT(*) AS count FROM emails").get().count, 1);
+  assert.equal(reopened.prepare("SELECT COUNT(*) AS count FROM tickets").get().count, 1);
+  const removedTables = reopened.prepare(`
+    SELECT name FROM sqlite_master WHERE type = 'table'
+      AND name IN (
+        'personal_emails', 'personal_tasks', 'gmail_connections',
+        'gmail_oauth_states', 'app_sessions', 'ticket_drafts'
+      )
+  `).all();
+  assert.deepEqual(removedTables, []);
+});
